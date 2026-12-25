@@ -1,49 +1,55 @@
 import React from 'react';
+import { motion } from 'framer-motion';
+import { FileText } from 'lucide-react';
 
 const TermsOfService: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-4">Terms of Service</h1>
-          <p className="text-gray-600">Last updated: January 2024</p>
+    <motion.div
+      className="studio-glass rounded-3xl p-7 sm:p-11 border border-white/15 space-y-8"
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <div className="text-center border-b border-white/10 pb-6">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-white/80 text-xs font-medium mb-3">
+          <FileText className="w-3.5 h-3.5" /> Service Guidelines
         </div>
-
-        <div className="prose max-w-none text-gray-700 space-y-6">
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">1. Acceptance of Terms</h2>
-            <p>By accessing and using Unfoldly, you accept and agree to be bound by these terms and provisions.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">2. Description of Service</h2>
-            <p>Unfoldly allows users to create, customize, and share personalized birthday messages and wishes with photos and music.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">3. User Responsibilities</h2>
-            <p>As a user, you agree to:</p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>Provide accurate information</li>
-              <li>Use the service only for lawful purposes</li>
-              <li>Not upload offensive or copyrighted content</li>
-              <li>Respect others' privacy and rights</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">4. Advertising</h2>
-            <p>Our service may display advertisements from third-party networks. We are not responsible for advertiser content or practices.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Contact Information</h2>
-            <div className="bg-gray-100 p-4 rounded-lg">
-              <p><strong>Email:</strong> legal@unfoldly.com</p>
-              <p><strong>Address:</strong> 123 Celebration Street, Joy City, JC 12345</p>
-            </div>
-          </section>
-        </div>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mb-2">Terms of Service</h1>
+        <p className="text-white/50 text-xs font-mono">Last updated: 2026</p>
       </div>
+
+      <div className="space-y-6 text-white/75 text-sm sm:text-base leading-relaxed">
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">1. Acceptance of Terms</h2>
+          <p className="text-white/65">
+            By accessing and using Unfoldly, you agree to be bound by these Terms of Service.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">2. Description of Service</h2>
+          <p className="text-white/65">
+            Unfoldly provides free creative tools for birthday wishes, wedding invitations, AI background removal, and
+            in-browser photo resizing/compression.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">3. User Responsibilities</h2>
+          <ul className="list-disc pl-6 space-y-1.5 text-white/65">
+            <li>Use the service strictly for lawful, respectful purposes</li>
+            <li>Do not upload offensive, harmful, or unauthorized copyrighted media</li>
+            <li>Respect others&apos; privacy when sharing generated links</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">4. Contact Information</h2>
+          <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-mono text-white/75">
+            Email: legal@unfoldly.com
+          </div>
+        </section>
+      </div>
+    </motion.div>
   );
 };
 

@@ -5,6 +5,14 @@ module.exports = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', '"Noto Serif Tamil"', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['"Syne"', '"Plus Jakarta Sans"', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', '"Noto Serif Tamil"', 'Georgia', 'serif'],
+        royal: ['"Cinzel"', '"Noto Serif Tamil"', '"Cormorant Garamond"', 'serif'],
+        script: ['"Tangerine"', 'cursive'],
+        mono: ['"JetBrains Mono"', 'monospace'],
+      },
       animation: {
         'float': 'float 6s ease-in-out infinite',
         'bounce-slow': 'bounce 3s infinite',
@@ -13,9 +21,15 @@ module.exports = {
         'sparkle': 'sparkle 2s linear infinite',
         'fadeInUp': 'fadeInUp 1s ease-out',
         'slideIn': 'slideIn 0.8s ease-out',
-        'scaleIn': 'scaleIn 0.6s ease-out'
+        'scaleIn': 'scaleIn 0.6s ease-out',
+        'spin-slow': 'spin 12s linear infinite',
+        'shimmer': 'shimmer 2.5s linear infinite',
       },
       keyframes: {
+        shimmer: {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' }
+        },
         float: {
           '0%, 100%': { transform: 'translateY(0px)' },
           '50%': { transform: 'translateY(-20px)' }

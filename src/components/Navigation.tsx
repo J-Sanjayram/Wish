@@ -1,11 +1,30 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, Image, Heart, Scissors, Info, Mail, Shield, FileText, Menu, X, Sparkles } from 'lucide-react';
+import {
+  Home,
+  Image,
+  Heart,
+  Scissors,
+  Info,
+  Mail,
+  Shield,
+  FileText,
+  Menu,
+  X,
+  Sparkles,
+  Palette,
+  Command,
+  FolderOpen,
+  Check,
+} from 'lucide-react';
+import UnfoldlyLogo from './UnfoldlyLogo';
+import { useStudio, STUDIO_VIBES, StudioVibeId } from '../context/StudioContext';
+import { useToast } from '../context/ToastContext';
 
 interface NavigationProps {
-  onNavigate: (page: string) => void;
-  currentPage: string;
+  onNavigate?: (page: string) => void;
+  currentPage?: string;
 }
 
 interface NavItem {
@@ -13,304 +32,373 @@ interface NavItem {
   label: string;
   icon: React.ReactNode;
   description: string;
-  route?: string;
-  isNew?: boolean;
-  isPopular?: boolean;
+  route: string;
+  badge?: string;
+  badgeColor?: string;
 }
 
-const Navigation: React.FC<NavigationProps> = ({ onNavigate, currentPage }) => {
+const Navigation: React.FC<NavigationProps> = ({ onNavigate, currentPage = 'home' }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isVibeOpen, setIsVibeOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { vibe, vibeId, setVibeId, setCommandOpen } = useStudio();
+  const { showToast } = useToast();
+  const vibeMenuRef = useRef<HTMLDivElement>(null);
 
   const navItems: NavItem[] = [
-    { 
-      key: 'home', 
-      label: 'Home', 
-      icon: <Home className="w-4 h-4" />, 
-      description: 'Creative tools dashboard',
-      route: '/'
+    {
+      key: 'home',
+      label: 'Studio',
+      icon: <Home className="w-4 h-4" />,
+      description: 'Creative studio hub',
+      route: '/',
     },
-    { 
-      key: 'birthday-wishes', 
-      label: 'Birthday Wishes', 
-      icon: <Sparkles className="w-4 h-4" />, 
-      description: 'Create magical birthday cards',
+    {
+      key: 'birthday-wishes',
+      label: 'Wishes',
+      icon: <Sparkles className="w-4 h-4" />,
+      description: 'Interactive birthday cards with music',
       route: '/tools/birthday-wishes',
-      isPopular: true
+      badge: 'Hot',
+      badgeColor: 'bg-pink-500/20 text-pink-200 border-pink-400/30',
     },
-    { 
-      key: 'marriage-invitation', 
-      label: 'Wedding Invites', 
-      icon: <Heart className="w-4 h-4" />, 
-      description: 'Beautiful wedding invitations',
+    {
+      key: 'marriage-invitation',
+      label: 'Invites',
+      icon: <Heart className="w-4 h-4" />,
+      description: 'Bespoke digital wedding invitations',
       route: '/tools/marriage-invitation',
-      isNew: true
     },
-    { 
-      key: 'remove-background', 
-      label: 'Remove Background', 
-      icon: <Scissors className="w-4 h-4" />, 
-      description: 'AI-powered background removal',
-      route: '/tools/remove-background'
+    {
+      key: 'remove-background',
+      label: 'AI Cutout',
+      icon: <Scissors className="w-4 h-4" />,
+      description: 'On-device AI background removal',
+      route: '/tools/remove-background',
     },
-    { 
-      key: 'photo-resizer', 
-      label: 'Photo Resizer', 
-      icon: <Image className="w-4 h-4" />, 
-      description: 'Resize, crop & convert images',
+    {
+      key: 'photo-resizer',
+      label: 'Photo Lab',
+      icon: <Image className="w-4 h-4" />,
+      description: 'Resize, compress, filter & PDF/ZIP',
       route: '/tools/photo-resizer',
-      isNew: true
+      badge: 'Pro',
+      badgeColor: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/30',
     },
-    { 
-      key: 'manage', 
-      label: 'Manage Images', 
-      icon: <Image className="w-4 h-4" />, 
-      description: 'Organize your creations',
-      route: '/manage'
+    {
+      key: 'manage',
+      label: 'Vault',
+      icon: <FolderOpen className="w-4 h-4" />,
+      description: 'Manage & delete wish media',
+      route: '/manage',
     },
-    { 
-      key: 'about', 
-      label: 'About', 
-      icon: <Info className="w-4 h-4" />, 
-      description: 'Learn about our mission'
+    {
+      key: 'about',
+      label: 'About',
+      icon: <Info className="w-4 h-4" />,
+      description: 'Our story & architecture',
+      route: '/about',
     },
-    { 
-      key: 'contact', 
-      label: 'Contact', 
-      icon: <Mail className="w-4 h-4" />, 
-      description: 'Get in touch with us'
+    {
+      key: 'contact',
+      label: 'Contact',
+      icon: <Mail className="w-4 h-4" />,
+      description: 'Get in touch',
+      route: '/contact',
     },
-    { 
-      key: 'privacy', 
-      label: 'Privacy', 
-      icon: <Shield className="w-4 h-4" />, 
-      description: 'Your data protection'
+    {
+      key: 'privacy',
+      label: 'Privacy',
+      icon: <Shield className="w-4 h-4" />,
+      description: '24h auto-delete guarantee',
+      route: '/privacy',
     },
-    { 
-      key: 'terms', 
-      label: 'Terms', 
-      icon: <FileText className="w-4 h-4" />, 
-      description: 'Terms of service'
-    }
+    {
+      key: 'terms',
+      label: 'Terms',
+      icon: <FileText className="w-4 h-4" />,
+      description: 'Terms of service',
+      route: '/terms',
+    },
   ];
 
-  // Get current page from URL
   const getCurrentPageFromPath = useCallback(() => {
     const path = location.pathname;
-    if (path === '/') return 'home';
-    if (path === '/tools/birthday-wishes') return 'birthday-wishes';
-    if (path === '/tools/marriage-invitation') return 'marriage-invitation';
-    if (path === '/tools/remove-background') return 'remove-background';
-    if (path === '/manage') return 'manage';
-    // Check for dynamic routes
-    if (path.startsWith('/invitation/') || path.startsWith('/marriage-invitation/')) return 'marriage-invitation';
-    if (path.startsWith('/delete')) return 'manage';
+    if (path === '/') return currentPage || 'home';
+    if (path.startsWith('/tools/birthday-wishes')) return 'birthday-wishes';
+    if (path.startsWith('/tools/marriage-invitation') || path.startsWith('/invitation/') || path.startsWith('/marriage-invitation/')) {
+      return 'marriage-invitation';
+    }
+    if (path.startsWith('/tools/remove-background')) return 'remove-background';
+    if (path.startsWith('/tools/photo-resizer')) return 'photo-resizer';
+    if (path.startsWith('/manage') || path.startsWith('/delete')) return 'manage';
+    if (path === '/about') return 'about';
+    if (path === '/contact') return 'contact';
+    if (path === '/privacy') return 'privacy';
+    if (path === '/terms') return 'terms';
     return currentPage;
   }, [location.pathname, currentPage]);
 
   const activePage = getCurrentPageFromPath();
 
-  // Handle scroll effect
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
+    const handleScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setIsMobileMenuOpen(false);
+    setIsVibeOpen(false);
   }, [location.pathname]);
 
-  // Handle navigation with route support
-  const handleNavigation = useCallback((item: NavItem) => {
-    if (item.route) {
-      navigate(item.route);
-    } else {
-      onNavigate(item.key);
-    }
-    setIsMobileMenuOpen(false);
-  }, [navigate, onNavigate]);
-
-  // Keyboard navigation
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isMobileMenuOpen) {
-        setIsMobileMenuOpen(false);
+    const onClickOutside = (e: MouseEvent) => {
+      if (vibeMenuRef.current && !vibeMenuRef.current.contains(e.target as Node)) {
+        setIsVibeOpen(false);
       }
     };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isMobileMenuOpen]);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+        setIsVibeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onClickOutside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const handleNavigation = useCallback(
+    (item: NavItem) => {
+      if (location.pathname !== item.route) {
+        navigate(item.route);
+      } else {
+        onNavigate?.(item.key);
+      }
+      setIsMobileMenuOpen(false);
+    },
+    [location.pathname, navigate, onNavigate]
+  );
 
   return (
-    <motion.nav 
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled 
-          ? 'bg-gradient-to-r from-purple-900/95 via-blue-900/95 to-indigo-900/95 backdrop-blur-xl border-b border-white/20 shadow-2xl' 
-          : 'bg-gradient-to-r from-purple-900/20 via-blue-900/20 to-indigo-900/20 backdrop-blur-xl border-b border-white/10'
-      }`}
-      initial={{ y: -100 }}
-      animate={{ y: 0 }}
-      transition={{ duration: 0.6 }}
+    <motion.header
+      className="fixed top-0 left-0 right-0 z-50 px-3 sm:px-6 pt-3 pointer-events-none"
+      initial={{ y: -80, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
     >
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16 sm:h-20">
-          <motion.div 
-            className="flex items-center gap-3 cursor-pointer group"
+      <nav
+        className={`pointer-events-auto max-w-7xl mx-auto rounded-2xl transition-all duration-300 border ${isScrolled
+          ? 'bg-slate-950/75 backdrop-blur-2xl border-white/15 shadow-[0_18px_50px_-12px_rgba(0,0,0,0.75)]'
+          : 'bg-slate-950/40 backdrop-blur-xl border-white/10 shadow-lg'
+          }`}
+      >
+        <div className="px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
+          {/* Brand */}
+          <motion.button
+            type="button"
             onClick={() => handleNavigation(navItems[0])}
+            className="flex items-center gap-3 text-left group focus:outline-none"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
-            <motion.div 
-              className="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-lg group-hover:shadow-purple-500/25 transition-all duration-300"
-              whileHover={{ rotate: [0, -10, 10, 0] }}
-              transition={{ duration: 0.5 }}
-            >
-              <span className="text-lg text-white font-bold">L</span>
-            </motion.div>
-            <div className="flex flex-col">
-              <span className="text-white font-bold text-lg tracking-tight">Unfoldly</span>
-              <span className="text-white/60 text-xs font-medium">Creative Studio</span>
+            <div className="relative">
+              <div className={`absolute -inset-1 rounded-xl bg-gradient-to-tr ${vibe.swatch} opacity-50 blur-md group-hover:opacity-90 transition-opacity`} />
+              <div className="relative bg-slate-950/80 p-1 rounded-xl border border-white/15">
+                <UnfoldlyLogo size={30} />
+              </div>
             </div>
-          </motion.div>
-          
-          {/* Desktop Menu */}
-          <div className="hidden lg:flex items-center gap-1">
-            {navItems.slice(0, 6).map((item, index) => (
-              <motion.div
-                key={item.key}
-                className="relative group"
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <motion.button
-                  onClick={() => handleNavigation(item)}
-                  className={`relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-300 ${
-                    activePage === item.key 
-                      ? 'text-white bg-gradient-to-r from-purple-500/30 to-indigo-500/30 shadow-lg border border-purple-400/40' 
-                      : 'text-white/80 hover:text-white hover:bg-white/10'
-                  }`}
-                  whileHover={{ scale: 1.05, y: -2 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  {item.icon}
-                  <span className="hidden xl:inline">{item.label}</span>
-                  {item.isNew && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                  )}
-                  {item.isPopular && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-400 rounded-full animate-pulse" />
-                  )}
-                </motion.button>
-                
-                {/* Tooltip */}
-                <motion.div
-                  className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-3 py-2 bg-gray-900/95 text-white text-xs rounded-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-50"
-                  initial={{ opacity: 0, y: -10 }}
-                  whileHover={{ opacity: 1, y: 0 }}
-                >
-                  {item.description}
-                  <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-gray-900/95 rotate-45" />
-                </motion.div>
-              </motion.div>
-            ))}
-          </div>
-          
-          {/* Mobile Menu Button */}
-          <motion.button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="lg:hidden w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors relative"
-            whileTap={{ scale: 0.9 }}
-            aria-label="Toggle menu"
-            aria-expanded={isMobileMenuOpen}
-          >
-            <AnimatePresence >
-              {isMobileMenuOpen ? (
-                <motion.div
-                  key="close"
-                  initial={{ rotate: -90, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: 90, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <X className="w-5 h-5" />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="menu"
-                  initial={{ rotate: 90, opacity: 0 }}
-                  animate={{ rotate: 0, opacity: 1 }}
-                  exit={{ rotate: -90, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <Menu className="w-5 h-5" />
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <div className="flex flex-col">
+              <span className="font-display font-bold text-base sm:text-lg tracking-tight text-white leading-none">
+                Unfoldly
+              </span>
+              <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-white/50 mt-1">
+                Creative Studio
+              </span>
+            </div>
           </motion.button>
+
+          {/* Desktop Tool Pill Nav */}
+          <div className="hidden lg:flex items-center gap-1 bg-white/[0.04] border border-white/10 rounded-xl p-1">
+            {navItems.slice(0, 6).map(item => {
+              const isActive = activePage === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => handleNavigation(item)}
+                  title={item.description}
+                  className={`relative flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${isActive ? 'text-white' : 'text-white/65 hover:text-white'
+                    }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeNavPill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      className={`absolute inset-0 rounded-lg bg-gradient-to-r ${vibe.accentGradient} opacity-90 shadow-md`}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    {item.icon}
+                    <span>{item.label}</span>
+                    {item.badge && !isActive && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-semibold ${item.badgeColor}`}>
+                        {item.badge}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right Studio Actions */}
+          <div className="flex items-center gap-2">
+            {/* Command Palette Trigger */}
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs text-white/75 hover:text-white transition-all"
+              title="Quick Jump (Ctrl+K)"
+            >
+              <Command className="w-3.5 h-3.5 text-white/60" />
+              <span className="hidden xl:inline font-medium">Quick Jump</span>
+              <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/40 border border-white/10 text-white/50">
+                ⌘K
+              </kbd>
+            </button>
+
+            {/* Studio Vibe Switcher */}
+            <div className="relative" ref={vibeMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsVibeOpen(prev => !prev)}
+                className="inline-flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-xs font-medium text-white/80 hover:text-white transition-all"
+                title="Switch Studio Vibe"
+              >
+                <span className={`w-3.5 h-3.5 rounded-full bg-gradient-to-tr ${vibe.swatch} ring-1 ring-white/40`} />
+                <span className="hidden md:inline">{vibe.name}</span>
+                <Palette className="w-3.5 h-3.5 text-white/60 md:hidden" />
+              </button>
+
+              <AnimatePresence>
+                {isVibeOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                    transition={{ duration: 0.18 }}
+                    className="absolute right-0 mt-2.5 w-64 studio-glass rounded-2xl p-2 border border-white/15 shadow-2xl z-50"
+                  >
+                    <div className="px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider text-white/45">
+                      Studio Atmosphere
+                    </div>
+                    <div className="space-y-1">
+                      {(Object.keys(STUDIO_VIBES) as StudioVibeId[]).map(id => {
+                        const v = STUDIO_VIBES[id];
+                        const selected = vibeId === id;
+                        return (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => {
+                              setVibeId(id);
+                              setIsVibeOpen(false);
+                              showToast(`Atmosphere: ${v.name}`, { description: v.tagline, variant: 'info' });
+                            }}
+                            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-all ${selected ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'
+                              }`}
+                          >
+                            <span className={`w-5 h-5 rounded-full bg-gradient-to-tr ${v.swatch} ring-1 ring-white/40 flex-shrink-0`} />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs font-semibold">{v.name}</div>
+                              <div className="text-[11px] text-white/50 truncate">{v.tagline}</div>
+                            </div>
+                            {selected && <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <motion.button
+              type="button"
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="lg:hidden w-9 h-9 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-colors"
+              whileTap={{ scale: 0.92 }}
+              aria-label="Toggle menu"
+              aria-expanded={isMobileMenuOpen}
+            >
+              {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </motion.button>
+          </div>
         </div>
-        
+
         {/* Mobile Menu */}
         <AnimatePresence>
           {isMobileMenuOpen && (
             <motion.div
-              className="lg:hidden absolute top-full left-0 right-0 bg-gradient-to-b from-purple-900/95 to-indigo-900/95 backdrop-blur-xl border-b border-white/10 shadow-2xl"
+              className="lg:hidden border-t border-white/10 overflow-hidden"
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3, ease: 'easeInOut' }}
+              transition={{ duration: 0.25 }}
             >
-              <div className="py-4 px-4 space-y-1 max-h-[70vh] overflow-y-auto">
-                {navItems.map((item, index) => (
-                  <motion.button
-                    key={item.key}
-                    onClick={() => handleNavigation(item)}
-                    className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl text-sm font-medium transition-all duration-300 group ${
-                      activePage === item.key 
-                        ? 'text-white bg-gradient-to-r from-purple-500/30 to-indigo-500/30 border border-purple-400/40 shadow-lg' 
-                        : 'text-white/80 hover:text-white hover:bg-white/10'
-                    }`}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: index * 0.05 }}
-                    whileHover={{ x: 4 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <span className={`transition-colors duration-300 ${
-                      activePage === item.key ? 'text-purple-300' : 'text-white/60 group-hover:text-white'
-                    }`}>
-                      {item.icon}
-                    </span>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span>{item.label}</span>
-                        {item.isNew && (
-                          <span className="px-1.5 py-0.5 bg-green-500/20 text-green-300 text-xs rounded-full border border-green-400/30">
-                            New
-                          </span>
-                        )}
-                        {item.isPopular && (
-                          <span className="px-1.5 py-0.5 bg-orange-500/20 text-orange-300 text-xs rounded-full border border-orange-400/30">
-                            Popular
-                          </span>
-                        )}
+              <div className="p-3 space-y-1 max-h-[72vh] overflow-y-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setCommandOpen(true);
+                  }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white/80 text-xs font-medium mb-2"
+                >
+                  <Command className="w-4 h-4" />
+                  <span>Quick Search & Switch Vibe…</span>
+                </button>
+                {navItems.map(item => {
+                  const isActive = activePage === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => handleNavigation(item)}
+                      className={`flex items-center gap-3 w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${isActive
+                        ? `bg-gradient-to-r ${vibe.accentGradient} text-white shadow-md`
+                        : 'text-white/75 hover:text-white hover:bg-white/10'
+                        }`}
+                    >
+                      <span className="flex-shrink-0">{item.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span>{item.label}</span>
+                          {item.badge && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/15 text-white">
+                              {item.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-white/60 truncate">{item.description}</p>
                       </div>
-                      <p className="text-xs text-white/50 mt-0.5">{item.description}</p>
-                    </div>
-                  </motion.button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-    </motion.nav>
+      </nav>
+    </motion.header>
   );
 };
 

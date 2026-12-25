@@ -1,9 +1,18 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import App from './App';
+import { StudioProvider } from './context/StudioContext';
+import { ToastProvider } from './context/ToastContext';
+import UnfoldlyLogo from './components/UnfoldlyLogo';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+test('renders Unfoldly providers and logo without crashing', () => {
+  render(
+    <StudioProvider>
+      <ToastProvider>
+        <div data-testid="studio-root">
+          <UnfoldlyLogo />
+        </div>
+      </ToastProvider>
+    </StudioProvider>
+  );
+  expect(screen.getByTestId('studio-root')).toBeInTheDocument();
 });

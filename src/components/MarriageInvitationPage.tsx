@@ -1,34 +1,37 @@
 import React from 'react';
-import Navigation from './Navigation';
-import MarriageInvitationFormNew from './MarriageInvitationFormNew';
 import { useNavigate } from 'react-router-dom';
+import Navigation from './Navigation';
+import AnimatedBackground from './AnimatedBackground';
+import MarriageInvitationFormNew from './MarriageInvitationFormNew';
+import Footer from './Footer';
 
 const MarriageInvitationPage: React.FC = () => {
   const navigate = useNavigate();
 
   const handleNavigate = (page: string) => {
-    switch (page) {
-      case 'home':
-        navigate('/');
-        break;
-      case 'birthday-wishes':
-        navigate('/tools/birthday-wishes');
-        break;
-      case 'marriage-invitation':
-        navigate('/tools/marriage-invitation');
-        break;
-      case 'remove-background':
-        navigate('/tools/remove-background');
-        break;
-      default:
-        navigate('/');
-    }
+    const map: Record<string, string> = {
+      home: '/',
+      'birthday-wishes': '/tools/birthday-wishes',
+      'marriage-invitation': '/tools/marriage-invitation',
+      'remove-background': '/tools/remove-background',
+      'photo-resizer': '/tools/photo-resizer',
+      manage: '/manage',
+      about: '/about',
+      contact: '/contact',
+      privacy: '/privacy',
+      terms: '/terms',
+    };
+    navigate(map[page] || '/');
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900">
+    <div className="min-h-screen relative">
+      <AnimatedBackground />
       <Navigation onNavigate={handleNavigate} currentPage="marriage-invitation" />
-      <MarriageInvitationFormNew />
+      <div className="relative z-10">
+        <MarriageInvitationFormNew />
+        <Footer onNavigate={handleNavigate} />
+      </div>
     </div>
   );
 };

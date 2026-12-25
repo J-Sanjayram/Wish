@@ -1,6 +1,10 @@
 import React, { useEffect } from 'react';
 
-const AdsterraSocialBanner: React.FC = () => {
+interface AdsterraSocialBannerProps {
+  compact?: boolean;
+}
+
+const AdsterraSocialBanner: React.FC<AdsterraSocialBannerProps> = ({ compact = false }) => {
   useEffect(() => {
     const script = document.createElement('script');
     script.src = 'https://pl28444507.effectivegatecpm.com/ea/2a/98/ea2a98fcee971005a92bac85df049c55.js';
@@ -14,7 +18,7 @@ const AdsterraSocialBanner: React.FC = () => {
     };
   }, []);
 
-  return <div className="my-4 flex justify-center w-full"></div>;
+  return <div className={compact ? 'h-0 overflow-hidden' : 'my-4 flex justify-center w-full'}></div>;
 };
 
 export default AdsterraSocialBanner;

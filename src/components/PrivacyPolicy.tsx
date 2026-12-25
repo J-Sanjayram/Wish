@@ -1,81 +1,71 @@
 import React from 'react';
+import { motion } from 'framer-motion';
+import { Shield, Lock, Clock } from 'lucide-react';
 
 const PrivacyPolicy: React.FC = () => {
   return (
-    <div className="max-w-4xl mx-auto bg-white/95 backdrop-blur-sm rounded-3xl shadow-2xl p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-800 mb-4">Privacy Policy</h1>
-          <p className="text-gray-600">Last updated: January 2024</p>
+    <motion.div
+      className="studio-glass rounded-3xl p-7 sm:p-11 border border-white/15 space-y-8"
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+    >
+      <div className="text-center border-b border-white/10 pb-6">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-200 text-xs font-medium mb-3">
+          <Shield className="w-3.5 h-3.5" /> Privacy Architecture
         </div>
-
-        <div className="prose max-w-none text-gray-700 space-y-6">
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">1. Information We Collect</h2>
-            <p>We collect only the information you voluntarily provide when creating a birthday wish:</p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>Names (sender and recipient) when creating birthday wishes</li>
-              <li>Birthday messages you write</li>
-              <li>Optional images you choose to upload</li>
-              <li>Optional background music selections</li>
-            </ul>
-            
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4 mt-4">
-              <h3 className="text-green-800 font-semibold mb-2">🔒 Our Privacy Promise</h3>
-              <ul className="text-green-700 text-sm space-y-1">
-                <li>• We don't store, analyze, or use your uploaded images for any purpose</li>
-                <li>• Your images are only used to display your birthday wish</li>
-                <li>• You can delete your images anytime using your sharing link</li>
-                <li>• All wishes and images are automatically deleted after 24 hours</li>
-                <li>• We never share your content with third parties</li>
-              </ul>
-            </div>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">2. Data Retention & Automatic Deletion</h2>
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-              <h3 className="text-blue-800 font-semibold mb-2">⏰ 24-Hour Automatic Deletion</h3>
-              <p className="text-blue-700 text-sm">
-                For your privacy and security, all birthday wishes, images, and associated data are automatically 
-                deleted from our servers after 24 hours. This ensures your personal content doesn't remain stored 
-                longer than necessary.
-              </p>
-            </div>
-            
-            <p>You also have the right to delete your wish and all associated images at any time before the 
-            24-hour automatic deletion by using the management link provided when you create your wish.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">3. How We Use Your Information</h2>
-            <p>We use the information we collect solely to:</p>
-            <ul className="list-disc pl-6 space-y-2">
-              <li>Create and display your personalized birthday wish</li>
-              <li>Provide the sharing functionality</li>
-              <li>Enable image management features</li>
-              <li>Ensure automatic deletion after 24 hours</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">4. Third-Party Advertising</h2>
-            <p>We may display advertisements from third-party advertising networks, including Adsterra. These companies may use cookies and other tracking technologies to collect information about your visits to provide relevant advertisements.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">5. Cookies and Tracking</h2>
-            <p>We use cookies and similar technologies to enhance your experience, analyze traffic, and provide personalized content and advertisements.</p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold text-gray-800 mb-4">6. Contact Us</h2>
-            <div className="bg-gray-100 p-4 rounded-lg">
-              <p><strong>Email:</strong> privacy@unfoldly.com</p>
-              <p><strong>Address:</strong> 123 Celebration Street, Joy City, JC 12345</p>
-            </div>
-          </section>
-        </div>
+        <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mb-2">Privacy Policy</h1>
+        <p className="text-white/50 text-xs font-mono">Last updated: 2026</p>
       </div>
+
+      <div className="space-y-6 text-white/75 text-sm sm:text-base leading-relaxed">
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-white">1. Information We Collect</h2>
+          <p>We process only the details you voluntarily enter when creating shareable cards:</p>
+          <ul className="list-disc pl-6 space-y-1.5 text-white/65">
+            <li>Sender &amp; recipient names and card messages</li>
+            <li>Optional uploaded images for birthday wishes or wedding invitations</li>
+            <li>Optional background music metadata</li>
+          </ul>
+
+          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 mt-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-emerald-200 font-semibold text-sm">
+              <Lock className="w-4 h-4" /> On-Device Photo Lab &amp; AI Cutout Guarantee
+            </div>
+            <p className="text-xs text-emerald-100/80">
+              Files opened in Photo Resizer &amp; Darkroom and AI Background Studio are processed strictly inside your
+              browser memory and are never uploaded to our servers.
+            </p>
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="font-display text-xl font-bold text-white">2. Automatic Deletion</h2>
+          <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-400/25 space-y-1.5">
+            <div className="flex items-center gap-2 text-sky-200 font-semibold text-sm">
+              <Clock className="w-4 h-4" /> 24-Hour Ephemeral Retention
+            </div>
+            <p className="text-xs text-sky-100/80">
+              Birthday wishes and their media automatically delete after 24 hours. Wedding invitations expire 24 hours
+              after the event date. You can also remove wish images immediately via the Vault (`/manage`).
+            </p>
+          </div>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">3. Advertising &amp; Cookies</h2>
+          <p className="text-white/65">
+            We may display ads from third-party networks (such as Adsterra) which may use cookies to serve relevant ads.
+          </p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-display text-xl font-bold text-white">4. Contact</h2>
+          <div className="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-mono text-white/75">
+            Email: privacy@unfoldly.com
+          </div>
+        </section>
+      </div>
+    </motion.div>
   );
 };
 

@@ -1,73 +1,53 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { Sparkles, Music, Shield, Image as ImageIcon } from 'lucide-react';
 import AdsterraDisplayBanner from './AdsterraDisplayBanner';
+import { useStudio } from '../context/StudioContext';
 
 const Header: React.FC = () => {
+  const { vibe } = useStudio();
+
   return (
-    <div className="text-left">
-      <motion.div 
-        className="inline-flex items-center gap-4 mb-8"
-        initial={{ opacity: 0, x: -30 }}
-        animate={{ opacity: 1, x: 0 }}
+    <div className="text-left space-y-6">
+      <motion.div
+        className="space-y-4"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6 }}
       >
-        
+        <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium ${vibe.badgeClass}`}>
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Interactive Birthday Studio</span>
+        </div>
+
+        <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold text-white leading-tight tracking-tight">
+          Craft a Wish That{' '}
+          <span className={`bg-gradient-to-r ${vibe.swatch} bg-clip-text text-transparent`}>
+            Unfolds Like Magic
+          </span>
+        </h1>
+
+        <p className="text-white/70 text-base leading-relaxed max-w-md">
+          Pair a cropped portrait, your favorite photo memories, and a timed song clip into an animated celebration link.
+        </p>
       </motion.div>
-      
-      <motion.div
-        className="space-y-6"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, delay: 0.2 }}
-      >
-        <div>
-          <h2 className="text-4xl lg:text-5xl font-bold text-white mb-4 leading-tight">
-            Create Beautiful
-            <span className="block bg-gradient-to-r from-purple-300 to-indigo-300 bg-clip-text text-transparent">
-              Digital Experiences
-            </span>
-          </h2>
-          <p className="text-white/80 text-lg leading-relaxed max-w-md">
-            Privacy-focused creative tools for birthday wishes, wedding invitations, and background removal. Simple, personalized, and beautifully crafted.
-          </p>
-        </div>
-        
-        <div className="grid grid-cols-2 gap-4 max-w-md">
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
-            <div className="text-2xl mb-2">🎂</div>
-            <h3 className="text-white font-semibold text-sm mb-1">Birthday Wishes</h3>
-            <p className="text-white/70 text-xs">Personalized celebrations</p>
+
+      <div className="grid grid-cols-2 gap-3 max-w-md">
+        {[
+          { icon: <Sparkles className="w-4 h-4 text-pink-300" />, title: 'Confetti Reveal', desc: 'Interactive tap-to-unfold' },
+          { icon: <Music className="w-4 h-4 text-violet-300" />, title: 'Soundtrack', desc: 'Custom start time clip' },
+          { icon: <ImageIcon className="w-4 h-4 text-sky-300" />, title: 'Story Carousel', desc: 'Up to 5 memory photos' },
+          { icon: <Shield className="w-4 h-4 text-emerald-300" />, title: '24h Ephemeral', desc: 'Auto-deleted after 24 hrs' },
+        ].map(card => (
+          <div key={card.title} className="studio-glass rounded-2xl p-3.5 border border-white/10">
+            <div className="mb-2">{card.icon}</div>
+            <h3 className="text-white font-semibold text-xs sm:text-sm">{card.title}</h3>
+            <p className="text-white/55 text-[11px] mt-0.5">{card.desc}</p>
           </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
-            <div className="text-2xl mb-2">💒</div>
-            <h3 className="text-white font-semibold text-sm mb-1">Wedding Cards</h3>
-            <p className="text-white/70 text-xs">Beautiful invitations</p>
-          </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
-            <div className="text-2xl mb-2">🎨</div>
-            <h3 className="text-white font-semibold text-sm mb-1">Background Removal</h3>
-            <p className="text-white/70 text-xs">AI-powered editing</p>
-          </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/20">
-            <div className="text-2xl mb-2">🔒</div>
-            <h3 className="text-white font-semibold text-sm mb-1">Privacy First</h3>
-            <p className="text-white/70 text-xs">Secure & private</p>
-          </div>
-        </div>
-        
-        <div className="flex items-center gap-6 pt-4">
-          <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-            <span className="text-white/80 text-sm font-medium">Unfoldly Studio</span>
-          </div>
-          <div className="flex items-center gap-2">
-            
-            <span className="text-white/80 text-sm">Privacy-Focused</span>
-          </div>
-        </div>
-        
-        <AdsterraDisplayBanner />
-      </motion.div>
+        ))}
+      </div>
+
+      <AdsterraDisplayBanner />
     </div>
   );
 };

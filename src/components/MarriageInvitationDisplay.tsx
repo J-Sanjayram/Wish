@@ -1,19 +1,56 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
+import { Film, Play, Pause, Globe, Share2, Sparkles } from 'lucide-react';
 import { supabase, checkAndDeleteExpiredInvitations } from '../supabase';
-import { motion, AnimatePresence } from 'framer-motion';
 import AudioPlayer from './AudioPlayer';
 import AdsterraSocialBanner from './AdsterraSocialBanner';
+import Tilt3DCard from './ui/Tilt3DCard';
+import { Lightbox3DModal } from './Wedding3DGallery';
+import CinematicWeddingFilm from './CinematicWeddingFilm';
+import HeroHeroineTransformStage from './HeroHeroineTransformStage';
+import CinemaStory3DShowcase from './CinemaStory3DShowcase';
+import FlipClockCountdown from './FlipClockCountdown';
+import IsometricMapTile from './IsometricMapTile';
+import {
+  GoldFiligreeCorner,
+  GoldCrownDivider,
+  GoldWaxSeal,
+  GoldLaurelBranch,
+  EventDioramaMandap,
+  EventDioramaHomam,
+  EventDioramaFeast,
+  SculptedOctagonalSlab3D,
+} from './RoyalOrnaments';
+import {
+  Parallax25DBackdrop,
+  ToranGarland25D,
+  CinematicTransformSection,
+  get3DThemeTokens,
+} from './Parallax25DGraphics';
 import { generateColorTheme, generateThemeCSS, ColorTheme } from '../utils/colorTheme';
+import { preloadInvitationMedia } from '../utils/useHasTransparentBg';
+import { useIsMobile } from '../utils/useIsMobile';
 
-// Declare dotlottie-player for TypeScript
-declare global {
-  namespace JSX {
-    interface IntrinsicElements {
-      'dotlottie-player': any;
-    }
-  }
-}
+const ScrollGoldenProgressBar: React.FC<{ primary: string; secondary: string }> = ({
+  primary,
+  secondary,
+}) => {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 110, damping: 24, restDelta: 0.001 });
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="fixed top-0 left-0 right-0 h-[3px] z-50 origin-left pointer-events-none"
+      style={{
+        scaleX,
+        background: `linear-gradient(90deg, ${primary} 0%, #FFF2B8 50%, ${secondary} 100%)`,
+        boxShadow: `0 0 12px ${primary}AA`,
+      }}
+    />
+  );
+};
+import { useToast } from '../context/ToastContext';
 
 interface MarriageInvitation {
   id: string;
@@ -31,13 +68,91 @@ interface MarriageInvitation {
   primary_color?: string;
 }
 
+const ChampagneBokehCanvas: React.FC = () => {
+  const isMobile = useIsMobile();
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (isMobile) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const particles = Array.from({ length: 34 }, (_, i) => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: i % 4 === 0 ? 18 + Math.random() * 28 : 2 + Math.random() * 3.5,
+      vx: (Math.random() - 0.5) * 0.25,
+      vy: -(0.12 + Math.random() * 0.3),
+      alpha: i % 4 === 0 ? 0.08 + Math.random() * 0.1 : 0.3 + Math.random() * 0.45,
+      isBokeh: i % 4 === 0,
+      color: i % 3 === 0 ? '#FCEBA7' : i % 3 === 1 ? '#D4AF37' : '#FFFDF8',
+    }));
+
+    let raf = 0;
+    const draw = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -40) {
+          p.y = canvas.height + 40;
+          p.x = Math.random() * canvas.width;
+        }
+        if (p.x < -40) p.x = canvas.width + 40;
+        if (p.x > canvas.width + 40) p.x = -40;
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        if (!p.isBokeh) {
+          ctx.shadowColor = '#F6DF9A';
+          ctx.shadowBlur = 10;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      raf = requestAnimationFrame(draw);
+    };
+
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+    };
+  }, [isMobile]);
+
+  if (isMobile) return null;
+
+  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none z-0" aria-hidden="true" />;
+};
+
 const MarriageInvitationDisplay: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { showToast } = useToast();
+  const isMobile = useIsMobile();
+
   const [invitation, setInvitation] = useState<MarriageInvitation | null>(null);
   const [loading, setLoading] = useState(true);
-  const [currentScene, setCurrentScene] = useState(0);
-  const [showFullInvitation, setShowFullInvitation] = useState(false);
-  const [theme, setTheme] = useState<ColorTheme>(generateColorTheme('#10b981'));
+  const [envelopeStage, setEnvelopeStage] = useState<'closed' | 'opening' | 'opened'>('closed');
+  const [viewMode, setViewMode] = useState<'diorama' | 'cinema'>('cinema');
+  const [transitionKind, setTransitionKind] = useState<'none' | 'to-film' | 'to-invitation'>('none');
+  const [filmPreloaded, setFilmPreloaded] = useState(false);
+  const [lang, setLang] = useState<'ta' | 'en'>('ta');
+  const [autoTour, setAutoTour] = useState(false);
+  const transitionTimersRef = useRef<number[]>([]);
+
+  const theme = useMemo<ColorTheme>(() => generateColorTheme('#D4AF37'), []);
   const [showAudioPlayer, setShowAudioPlayer] = useState(false);
   const [parsedSong, setParsedSong] = useState<{
     title: string;
@@ -47,61 +162,54 @@ const MarriageInvitationDisplay: React.FC = () => {
     duration: number;
   } | null>(null);
   const [isExpired, setIsExpired] = useState(false);
-  const lottieRef = useRef<any>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
+  // Interactive RSVP form state
+  const [rsvpName, setRsvpName] = useState('');
+  const [rsvpGuests, setRsvpGuests] = useState('2');
+  const [rsvpSubmitted, setRsvpSubmitted] = useState(false);
+
+  // Auto-tour gentle scroll (stops immediately on user wheel/touch/keydown)
   useEffect(() => {
-    if (showFullInvitation) {
-      const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const duration = scrollHeight * 20; // 20ms per pixel for slow scroll
-      
-      const startTime = Date.now();
-      const startPosition = window.pageYOffset;
-      let autoScrollActive = true;
-      
-      const stopAutoScroll = () => {
-        autoScrollActive = false;
-        window.removeEventListener('wheel', stopAutoScroll);
-        window.removeEventListener('touchmove', stopAutoScroll);
-        window.removeEventListener('keydown', stopAutoScroll);
-      };
-      
-      window.addEventListener('wheel', stopAutoScroll);
-      window.addEventListener('touchmove', stopAutoScroll);
-      window.addEventListener('keydown', stopAutoScroll);
-      
-      const scroll = () => {
-        if (!autoScrollActive) return;
-        
-        const elapsed = Date.now() - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const position = startPosition + (scrollHeight * progress);
-        
-        window.scrollTo(0, position);
-        
-        if (progress < 1 && autoScrollActive) {
-          requestAnimationFrame(scroll);
-        } else {
-          window.removeEventListener('wheel', stopAutoScroll);
-          window.removeEventListener('touchmove', stopAutoScroll);
-          window.removeEventListener('keydown', stopAutoScroll);
-        }
-      };
-      
-      setTimeout(() => scroll(), 2000); // Start after 2 seconds
-      
-      return () => {
-        window.removeEventListener('wheel', stopAutoScroll);
-        window.removeEventListener('touchmove', stopAutoScroll);
-        window.removeEventListener('keydown', stopAutoScroll);
-      };
-    }
-  }, [showFullInvitation]);
+    if (!autoTour || envelopeStage !== 'opened' || viewMode !== 'diorama') return;
+
+    const scrollHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (scrollHeight <= 0) return;
+
+    let raf = 0;
+    const speedPxPerFrame = 1.15;
+
+    const stopTour = () => {
+      setAutoTour(false);
+    };
+
+    window.addEventListener('wheel', stopTour, { passive: true });
+    window.addEventListener('touchstart', stopTour, { passive: true });
+    window.addEventListener('keydown', stopTour);
+
+    const step = () => {
+      const current = window.scrollY;
+      if (current >= scrollHeight - 2) {
+        setAutoTour(false);
+        return;
+      }
+      window.scrollTo(0, current + speedPxPerFrame);
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('wheel', stopTour);
+      window.removeEventListener('touchstart', stopTour);
+      window.removeEventListener('keydown', stopTour);
+    };
+  }, [autoTour, envelopeStage, viewMode]);
 
   useEffect(() => {
     const fetchInvitation = async () => {
       if (!id) return;
 
-      // Check and delete expired invitations first
       await checkAndDeleteExpiredInvitations();
 
       const { data, error } = await supabase
@@ -115,11 +223,10 @@ const MarriageInvitationDisplay: React.FC = () => {
         return;
       }
 
-      // Check if this invitation has expired (1 day after wedding date)
       const weddingDate = new Date(data.marriage_date);
       const today = new Date();
       const oneDayAfterWedding = new Date(weddingDate.getTime() + 24 * 60 * 60 * 1000);
-      
+
       if (today > oneDayAfterWedding) {
         setIsExpired(true);
         setLoading(false);
@@ -127,9 +234,17 @@ const MarriageInvitationDisplay: React.FC = () => {
       }
 
       setInvitation(data);
-      setTheme(generateColorTheme(data.primary_color || '#10b981'));
-      
-      // Parse song data if it exists
+
+      // Eagerly preload all portraits & story photos so the full-screen film starts instantaneously
+      setFilmPreloaded(false);
+      preloadInvitationMedia([
+        data.male_image,
+        data.female_image,
+        ...(data.love_images || []),
+      ]).then(() => {
+        setFilmPreloaded(true);
+      });
+
       if (data.song) {
         try {
           const songData = JSON.parse(data.song);
@@ -138,59 +253,149 @@ const MarriageInvitationDisplay: React.FC = () => {
           console.error('Error parsing song data:', e);
         }
       }
-      
+
       setLoading(false);
     };
 
-    // Load dotlottie-player script
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs';
-    script.type = 'module';
-    document.head.appendChild(script);
-
-    // Disable right-click and inspect
     const disableRightClick = (e: MouseEvent) => e.preventDefault();
     const disableKeys = (e: KeyboardEvent) => {
       if (e.key === 'F12' || (e.ctrlKey && ['u', 'U', 'i', 'I', 's', 'S'].includes(e.key))) {
         e.preventDefault();
       }
     };
-    
+
     document.addEventListener('contextmenu', disableRightClick);
     document.addEventListener('keydown', disableKeys);
-
     fetchInvitation();
 
     return () => {
-      if (document.head.contains(script)) {
-        document.head.removeChild(script);
-      }
       document.removeEventListener('contextmenu', disableRightClick);
       document.removeEventListener('keydown', disableKeys);
+      transitionTimersRef.current.forEach(t => clearTimeout(t));
+      transitionTimersRef.current = [];
     };
   }, [id]);
 
+  const lightboxItems = useMemo(() => {
+    if (!invitation) return [];
+    const items: { url: string; caption: string }[] = [];
+    if (invitation.male_image) items.push({ url: invitation.male_image, caption: invitation.male_name });
+    if (invitation.female_image) items.push({ url: invitation.female_image, caption: invitation.female_name });
+    if (invitation.love_images) {
+      invitation.love_images.forEach((url, i) => {
+        items.push({ url, caption: `${invitation.male_name} & ${invitation.female_name} · ${i + 1}` });
+      });
+    }
+    return items;
+  }, [invitation]);
+
+  const inspectByUrl = (url: string) => {
+    const idx = lightboxItems.findIndex(item => item.url === url);
+    if (idx !== -1) setLightboxIndex(idx);
+  };
+
+  const clearTransitionTimers = useCallback(() => {
+    transitionTimersRef.current.forEach(t => clearTimeout(t));
+    transitionTimersRef.current = [];
+  }, []);
+
+  const openInvitationFromFilm = useCallback(() => {
+    if (transitionKind === 'to-invitation') return;
+    clearTransitionTimers();
+    setTransitionKind('to-invitation');
+
+    transitionTimersRef.current.push(
+      window.setTimeout(() => {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+        setViewMode('diorama');
+        window.scrollTo({ top: 0 });
+      }, 620),
+      window.setTimeout(() => {
+        setTransitionKind('none');
+        setAutoTour(true);
+      }, 1550)
+    );
+  }, [clearTransitionTimers, transitionKind]);
+
+  const handleOpenEnvelope = () => {
+    if (envelopeStage !== 'closed') return;
+    clearTransitionTimers();
+    // Request native fullscreen synchronously inside the user gesture for immediate full-screen film playback
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    setEnvelopeStage('opening');
+    setViewMode('cinema');
+    setTransitionKind('to-film');
+    if (parsedSong) {
+      setShowAudioPlayer(true);
+    }
+    transitionTimersRef.current.push(
+      window.setTimeout(() => {
+        setEnvelopeStage('opened');
+      }, 950),
+      window.setTimeout(() => {
+        setTransitionKind('none');
+      }, 1750)
+    );
+  };
+
+  const handleRsvpSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rsvpName.trim()) {
+      showToast(lang === 'ta' ? 'உங்கள் பெயரை உள்ளிடவும்' : 'Please enter your name', { variant: 'error' });
+      return;
+    }
+    setRsvpSubmitted(true);
+    showToast(
+      lang === 'ta' ? `நன்றி ${rsvpName}! உங்கள் வருகை உறுதி செய்யப்பட்டது` : `Thank you, ${rsvpName}! RSVP noted.`,
+      { description: `${rsvpGuests} guest(s) · ${invitation?.place}` }
+    );
+  };
+
+  const handleShareWishes = async () => {
+    if (!invitation) return;
+    const shareText =
+      lang === 'ta'
+        ? `${invitation.male_name} & ${invitation.female_name} திருமண வாழ்த்துகள்! அழைப்பிதழைப் பார்க்கவும்:`
+        : `Heartfelt wishes to ${invitation.male_name} & ${invitation.female_name}! View the invitation:`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${invitation.male_name} & ${invitation.female_name}`,
+          text: shareText,
+          url: window.location.href,
+        });
+        return;
+      } catch {
+        // fallback to WhatsApp
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${shareText} ${window.location.href}`)}`, '_blank');
+  };
+
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-rose-900 via-purple-900 to-indigo-900 flex items-center justify-center">
-        <motion.div 
-          className="text-center"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 0.8 }}
+      <div
+        className="min-h-screen flex items-center justify-center p-6"
+        style={{ background: 'radial-gradient(circle at center, #F5EFE6 0%, #D8CBB8 100%)' }}
+      >
+        <motion.div
+          className="text-center rounded-3xl p-8 border border-[#D4AF37]/40 bg-[#FAF6EE]/80 backdrop-blur-xl shadow-2xl"
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
         >
-          <motion.div 
-            className="w-20 h-20 border-4 border-rose-400 border-t-transparent rounded-full mx-auto mb-6"
+          <motion.div
+            className="w-12 h-12 border-4 border-[#D4AF37] border-t-transparent rounded-full mx-auto mb-4"
             animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+            transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
           />
-          <motion.p 
-            className="text-rose-300 text-xl font-light"
-            animate={{ opacity: [0.5, 1, 0.5] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            Loading 
-          </motion.p>
+          <p className="text-[#4A2E1B] text-sm font-serif font-semibold tracking-wide">
+            Preparing your royal invitation…
+          </p>
         </motion.div>
       </div>
     );
@@ -198,166 +403,415 @@ const MarriageInvitationDisplay: React.FC = () => {
 
   if (!invitation || isExpired) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-rose-900 via-purple-900 to-indigo-900 flex items-center justify-center">
-        <div className="text-center text-white">
-          <div className="text-8xl mb-6">❤️</div>
-          <h2 className="text-3xl font-light mb-4">
+      <div
+        className="min-h-screen flex items-center justify-center p-6"
+        style={{ background: 'radial-gradient(circle at center, #F5EFE6 0%, #D8CBB8 100%)' }}
+      >
+        <div className="text-center rounded-3xl p-8 sm:p-10 max-w-md border border-[#D4AF37]/40 bg-[#FAF6EE]/90 shadow-2xl">
+          <div className="text-5xl mb-4">💌</div>
+          <h2 className="font-royal text-2xl font-bold text-[#3A2618] mb-3">
             {isExpired ? 'Invitation Expired' : 'Invitation Not Found'}
           </h2>
-          <p className="text-rose-300">
-            {isExpired 
-              ? 'This wedding invitation has expired and is no longer available.' 
-              : 'This invitation may have expired or doesn\'t exist.'}
+          <p className="text-[#4A2E1B]/75 text-sm leading-relaxed">
+            {isExpired
+              ? 'This wedding invitation has passed its celebration date and automatically expired.'
+              : 'This invitation may have expired or the link is no longer active.'}
           </p>
-          <motion.button
-            onClick={() => window.location.href = '/'}
-            className="mt-8 px-6 py-3 bg-rose-600 hover:bg-rose-700 rounded-full text-white font-medium transition-colors"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+          <button
+            type="button"
+            onClick={() => (window.location.href = '/tools/marriage-invitation')}
+            className="mt-7 px-6 py-3 rounded-full text-[#3A2618] text-sm font-semibold shadow-lg border border-[#F6DF9A]"
+            style={{ background: 'linear-gradient(135deg, #F6DF9A 0%, #D4AF37 60%, #B8860B 100%)' }}
           >
             Create New Invitation
-          </motion.button>
+          </button>
         </div>
       </div>
     );
   }
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      weekday: 'long',
+  const formatDate = (dateString: string) =>
+    new Date(dateString).toLocaleDateString(lang === 'ta' ? 'ta-IN' : 'en-US', {
       year: 'numeric',
       month: 'long',
-      day: 'numeric'
+      day: 'numeric',
     });
-  };
 
-  if (!showFullInvitation) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-emerald-900 via-teal-900 to-cyan-900 flex items-center justify-center relative overflow-hidden p-4 sm:p-8">
-        {/* Animated Background Particles */}
-        {[...Array(50)].map((_, i) => (
+  const polaroidPhotos =
+    invitation.love_images && invitation.love_images.length > 0
+      ? invitation.love_images
+      : [invitation.male_image, invitation.female_image].filter(Boolean) as string[];
+
+  const initials = `${invitation.male_name.trim().charAt(0) || 'A'}${invitation.female_name.trim().charAt(0) || 'P'}`;
+
+  // Transition Overlays: Distinct 3D Choreographies Between Invitation <-> Film
+  const renderTransitionPortalOverlay = () => (
+    <AnimatePresence>
+      {transitionKind === 'to-film' && (
+        <motion.div
+          key="portal-to-film"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 1.15, delay: 0.45, times: [0, 0.45, 1], ease: [0.22, 1, 0.36, 1] }}
+          className="pointer-events-none fixed inset-0 z-[200] overflow-hidden flex items-center justify-center"
+        >
+          {/* GPU-Composited Radial Gold Aura & Anamorphic Lens Flare Flare */}
           <motion.div
-            key={i}
-            className="absolute w-2 h-2 bg-emerald-400 rounded-full opacity-30"
+            initial={{ scaleX: 0.15, scaleY: 0.5, opacity: 0 }}
+            animate={{ scaleX: [0.15, 1.5, 2.1], scaleY: [0.5, 1.1, 0.4], opacity: [0, 0.95, 0] }}
+            transition={{ duration: 1.05, delay: 0.48, ease: [0.16, 1, 0.3, 1] }}
+            className="w-[90vw] h-40 rounded-full blur-2xl"
             style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`
-            }}
-            animate={{
-              y: [0, -100, 0],
-              opacity: [0.3, 0.8, 0.3],
-              scale: [1, 1.5, 1]
-            }}
-            transition={{
-              duration: 3 + Math.random() * 2,
-              repeat: Infinity,
-              delay: Math.random() * 2
+              background:
+                'radial-gradient(ellipse at center, rgba(255,250,230,0.95) 0%, rgba(252,235,167,0.55) 38%, rgba(212,175,55,0.2) 68%, transparent 85%)',
             }}
           />
-        ))}
-        
-        {/* Main Card */}
-        <motion.div
-          className="bg-white/8 backdrop-blur-3xl rounded-3xl sm:rounded-[2.5rem] border border-white/15 shadow-2xl overflow-hidden relative max-w-4xl w-full"
-          initial={{ opacity: 0, y: 50, scale: 0.8 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1.5 }}
-          whileHover={{ 
-            scale: 1.02,
-            boxShadow: "0 40px 80px -12px rgba(0, 0, 0, 0.7)",
-            borderColor: "rgba(255, 255, 255, 0.25)"
-          }}
-        >
-          {/* Premium Border Glow */}
-          <div className="absolute inset-0 rounded-3xl sm:rounded-[2.5rem] bg-gradient-to-r from-emerald-500/15 via-teal-500/15 to-cyan-500/15 blur-xl -z-10" />
-          
-          <div className="p-4 sm:p-6 md:p-8 text-center text-white z-10">
-            <motion.div
-              className="text-6xl sm:text-8xl mb-8 flex items-center justify-center"
-              animate={{ 
-                rotate: [0, 10, -10, 0],
-                scale: [1, 1.1, 1]
-              }}
-              transition={{ duration: 3, repeat: Infinity }}
-            >
-             <dotlottie-player
-                ref={lottieRef}
-                src="/Wedding.lottie"
-                background="transparent"
-                speed="0.7"
-                style={{ width: '140px', height: '140px' }}
-                loop
-                playmode='bounce'
-                autoplay
-                className="mx-auto"
-              />
-            </motion.div>
-            <motion.h1 
-              className="text-4xl sm:text-5xl md:text-7xl font-thin mb-6 bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent"
-              animate={{ 
-                backgroundPosition: ['0% 50%', '100% 50%', '0% 50%']
-              }}
-              transition={{ duration: 3, repeat: Infinity }}
-            >
-              {invitation.male_name} <br/>&<br/> {invitation.female_name}
-            </motion.h1>
-            <motion.div 
-              className="text-xl sm:text-2xl text-emerald-300 font-light mb-8 flex items-center justify-center gap-4"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1 }}
-            >
-              <span>are getting married</span>
-              {/* <dotlottie-player
-                ref={lottieRef}
-                src="/Wedding.lottie"
-                background="transparent"
-                speed="1"
-                style={{ width: '40px', height: '40px' }}
-                loop
-                autoplay
-              /> */}
-            </motion.div>
-            
-            {/* Buttons Container */}
-            <div className="flex items-center justify-center">
-              {/* Single Open Button that also plays song */}
-              <motion.button
-                onClick={() => {
-                  setShowFullInvitation(true);
-                  if (parsedSong) {
-                    setShowAudioPlayer(true);
-                  }
-                }}
-                className="px-8 py-4 rounded-full text-white font-medium text-lg transition-all duration-300 hover:scale-105 active:scale-95 hover:shadow-lg"
-                style={{
-                  background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
-                }}
-                whileHover={{ 
-                  boxShadow: `0 8px 25px rgba(${theme.glow}, 0.3)` 
-                }}
-              >
-                {parsedSong ? 'Open Invitation' : '💕 Open Invitation'}
-              </motion.button>
-            </div>
-          </div>
+          <motion.div
+            initial={{ scale: 0.4, opacity: 0 }}
+            animate={{ scale: [0.4, 1.8, 3.2], opacity: [0, 0.85, 0] }}
+            transition={{ duration: 1.05, delay: 0.52, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute w-64 h-64 rounded-full border-2 border-[#FFF4CA]/80"
+            style={{
+              boxShadow: '0 0 60px rgba(252, 235, 167, 0.65)',
+            }}
+          />
         </motion.div>
+      )}
+
+      {transitionKind === 'to-invitation' && (
+        <motion.div
+          key="portal-to-invitation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35 }}
+          className="pointer-events-none fixed inset-0 z-[200] overflow-hidden"
+          style={{ perspective: '1600px' }}
+        >
+          {/* Sweeping Diagonal Brushed-Gold & Silk Curtain Veil */}
+          <motion.div
+            initial={{ x: '-125%', skewX: -14 }}
+            animate={{ x: ['-125%', '0%', '125%'], skewX: [-14, -8, -14] }}
+            transition={{ duration: 1.45, times: [0, 0.45, 1], ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-y-0 -inset-x-24 shadow-[0_0_90px_rgba(212,175,55,0.65)]"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent 0%, rgba(250,246,238,0.92) 22%, #FFF4CA 50%, rgba(235,224,206,0.96) 78%, transparent 100%)',
+            }}
+          />
+
+          {/* Ascending Monogram Seal Vignette During Film -> Invitation Handoff */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.65, rotateY: -45 }}
+            animate={{ opacity: [0, 1, 1, 0], scale: [0.65, 1.08, 1.15, 1.35], rotateY: [-45, 0, 12, 30] }}
+            transition={{ duration: 1.45, times: [0, 0.3, 0.65, 1], ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0 flex flex-col items-center justify-center gap-3"
+          >
+            <GoldWaxSeal initials={initials.toUpperCase()} className="w-24 h-24 sm:w-28 sm:h-28" />
+            <span className="px-4 py-1 rounded-full bg-[#3A2618]/90 border border-[#D4AF37]/70 text-xs font-royal tracking-[0.25em] text-[#FCEBA7] shadow-xl">
+              {invitation.male_name} &amp; {invitation.female_name}
+            </span>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+
+  // STAGE 1 & PRELOADED FULL-SCREEN CINEMA FILM -> AUTO-OPENS 3D INVITATION
+  if (envelopeStage !== 'opened' || viewMode === 'cinema') {
+    const isOpening = envelopeStage === 'opening';
+    const isEnvelopeVisible = envelopeStage !== 'opened';
+    const isExitingFilm = transitionKind === 'to-invitation';
+
+    return (
+      <div className="relative min-h-screen overflow-hidden" style={{ perspective: '1800px' }}>
+        {renderTransitionPortalOverlay()}
+
+        {/* Persistent Preloaded Full-Screen Cinema Film (GPU-Smooth Composited Entrance / Depth-Fold Exit) */}
+        <motion.div
+          animate={
+            isEnvelopeVisible
+              ? { scale: 0.94, rotateX: 5, opacity: 0 }
+              : isExitingFilm
+              ? { scale: 0.84, rotateX: -16, rotateY: 12, opacity: 0.15 }
+              : { scale: 1, rotateX: 0, rotateY: 0, opacity: 1 }
+          }
+          transition={{ duration: isExitingFilm ? 0.6 : 0.85, ease: [0.16, 1, 0.3, 1] }}
+          className={
+            isEnvelopeVisible
+              ? 'fixed inset-0 w-screen h-[100dvh] pointer-events-none'
+              : 'fixed inset-0 z-10 w-screen h-[100dvh]'
+          }
+        >
+          <CinematicWeddingFilm
+            maleName={invitation.male_name}
+            femaleName={invitation.female_name}
+            marriageDate={invitation.marriage_date}
+            place={invitation.place}
+            mapVenue={invitation.map_venue}
+            additionalInfo={invitation.additional_info}
+            maleImage={invitation.male_image}
+            femaleImage={invitation.female_image}
+            loveImages={invitation.love_images || []}
+            theme={theme}
+            fullScreen={true}
+            hideControls={true}
+            paused={isEnvelopeVisible}
+            onFilmComplete={openInvitationFromFilm}
+            onExploreInteractive={openInvitationFromFilm}
+          />
+        </motion.div>
+
+        {showAudioPlayer && parsedSong && (
+          <div className="sr-only pointer-events-none" aria-hidden="true">
+            <AudioPlayer
+              song={parsedSong}
+              wisherName={`${invitation.male_name} & ${invitation.female_name}`}
+              theme={theme}
+              isMarriage={true}
+              noTimeLimit={true}
+            />
+          </div>
+        )}
+
+        {isEnvelopeVisible && (
+          <motion.div
+            animate={
+              isOpening
+                ? { scale: 1.06, rotateX: -8, opacity: 0 }
+                : { scale: 1, rotateX: 0, opacity: 1 }
+            }
+            transition={{ duration: 0.65, delay: isOpening ? 0.38 : 0, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-20 min-h-screen flex items-center justify-center overflow-hidden p-4 sm:p-8"
+            style={{
+              background:
+                'radial-gradient(circle at 20% 25%, #FAF6EE 0%, #E7DBC8 48%, #CBB89D 100%)',
+            }}
+          >
+            <ChampagneBokehCanvas />
+
+            {/* Subtle Dappled Leaf Shadow on Right (Desktop only for mobile perf) */}
+            <div
+              className="hidden md:block fixed inset-y-0 right-0 w-1/3 pointer-events-none opacity-15"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 70% 30%, #4A2E1B 0%, transparent 55%), radial-gradient(ellipse at 85% 65%, #4A2E1B 0%, transparent 50%)',
+                filter: 'blur(36px)',
+              }}
+            />
+
+            {/* Floating Frosted Glass Stage Frame */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 24 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-full max-w-2xl rounded-[2rem] p-6 sm:p-12 border md:backdrop-blur-xl shadow-[0_32px_90px_rgba(58,38,24,0.28)]"
+              style={{
+                background: isMobile
+                  ? 'linear-gradient(145deg, rgba(255, 250, 242, 0.94), rgba(235, 224, 206, 0.90))'
+                  : 'linear-gradient(145deg, rgba(255, 250, 242, 0.55), rgba(235, 224, 206, 0.38))',
+                borderColor: 'rgba(255, 255, 255, 0.72)',
+              }}
+            >
+              {/* Language Toggle Pill */}
+              <div className="flex justify-between items-center mb-6">
+                <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-[#7A5C28]">
+                  {invitation.male_name} &amp; {invitation.female_name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLang(l => (l === 'ta' ? 'en' : 'ta'))}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF6EE]/80 border border-[#D4AF37]/40 text-xs font-semibold text-[#4A2E1B] hover:bg-[#FAF6EE] transition-colors"
+                >
+                  <Globe className="w-3.5 h-3.5 text-[#B8860B]" />
+                  {lang === 'ta' ? 'English' : 'தமிழ்'}
+                </button>
+              </div>
+
+              {/* 3D Interactive Envelope */}
+              <div
+                onClick={handleOpenEnvelope}
+                className="relative mx-auto w-full max-w-[460px] h-[300px] sm:h-[330px] cursor-pointer group"
+                style={{ perspective: '1300px' }}
+              >
+                {/* Warm Golden Light Radiating from Inside Pocket */}
+                <motion.div
+                  initial={{ opacity: 0, scaleY: 0.4 }}
+                  animate={isOpening ? { opacity: 1, scaleY: 1.25 } : { opacity: 0, scaleY: 0.4 }}
+                  transition={{ duration: 0.8 }}
+                  className="absolute inset-x-8 -top-12 h-48 rounded-full blur-2xl pointer-events-none z-10"
+                  style={{ background: 'radial-gradient(circle, rgba(252,235,167,0.95), rgba(212,175,55,0.4), transparent 70%)' }}
+                />
+
+                {/* Rising Inner Invitation Card */}
+                <motion.div
+                  initial={{ y: 12, opacity: 0 }}
+                  animate={isOpening ? { y: -72, opacity: 1 } : { y: 12, opacity: 0 }}
+                  transition={{ duration: 0.9, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-x-6 top-6 bottom-6 rounded-xl bg-[#FAF6EE] border-2 border-[#D4AF37] shadow-2xl z-10 flex flex-col items-center justify-center p-4 text-center"
+                >
+                  <p className="font-serif text-sm sm:text-base font-bold text-[#7A5C28]">
+                    {lang === 'ta' ? 'திருமணப் பத்திரிக்கை' : 'Wedding Invitation'}
+                  </p>
+                  <p className="font-royal text-xl sm:text-2xl font-bold text-[#3A2618] mt-1">
+                    {invitation.male_name} &amp; {invitation.female_name}
+                  </p>
+                </motion.div>
+
+                {/* Envelope Main Back Body */}
+                <div
+                  className="absolute inset-0 rounded-2xl border border-[#D4AF37]/45 shadow-[0_24px_50px_rgba(58,38,24,0.3)] overflow-hidden"
+                  style={{
+                    background: 'linear-gradient(145deg, #FAF6EE 0%, #ECE1CF 100%)',
+                  }}
+                >
+                  {/* Embossed Corner Filigrees */}
+                  <GoldFiligreeCorner className="w-16 h-16 sm:w-20 sm:h-20 absolute top-1 left-1 opacity-90" />
+                  <GoldFiligreeCorner className="w-16 h-16 sm:w-20 sm:h-20 absolute top-1 right-1 opacity-90" flipX />
+                  <GoldFiligreeCorner className="w-16 h-16 sm:w-20 sm:h-20 absolute bottom-1 left-1 opacity-90" flipY />
+                  <GoldFiligreeCorner className="w-16 h-16 sm:w-20 sm:h-20 absolute bottom-1 right-1 opacity-90" flipX flipY />
+                </div>
+
+                {/* Bottom Triangular Pocket Overlay */}
+                <div
+                  className="absolute inset-0 rounded-2xl pointer-events-none z-20"
+                  style={{
+                    background: 'linear-gradient(180deg, rgba(245,239,230,0) 40%, rgba(235,224,205,0.96) 41%)',
+                    clipPath: 'polygon(0 28%, 50% 62%, 100% 28%, 100% 100%, 0 100%)',
+                    boxShadow: 'inset 0 2px 12px rgba(122,92,40,0.2)',
+                  }}
+                />
+
+                {/* Hinged 3D Top Flap */}
+                <motion.div
+                  initial={{ rotateX: 0 }}
+                  animate={isOpening ? { rotateX: 175 } : { rotateX: 0 }}
+                  transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                  style={{
+                    transformOrigin: 'top center',
+                    transformStyle: 'preserve-3d',
+                    clipPath: 'polygon(0 0, 100% 0, 50% 62%)',
+                    background: 'linear-gradient(180deg, #FDF9F2 0%, #E7D9C3 100%)',
+                  }}
+                  className="absolute inset-0 rounded-t-2xl z-30 border-t border-[#D4AF37]/50 shadow-lg"
+                >
+                  <div
+                    className="w-full h-full"
+                    style={{
+                      borderBottom: '2px solid #D4AF37',
+                    }}
+                  />
+                </motion.div>
+
+                {/* Embossed Gold Wax Seal Button (Centered in static wrapper so Framer scale never overrides translate) */}
+                <div className="absolute left-1/2 top-[60%] -translate-x-1/2 -translate-y-1/2 z-40">
+                  <motion.button
+                    type="button"
+                    onClick={handleOpenEnvelope}
+                    animate={
+                      isOpening
+                        ? { scale: 0, opacity: 0, rotate: 25 }
+                        : { scale: [1, 1.06, 1] }
+                    }
+                    transition={
+                      isOpening ? { duration: 0.35 } : { duration: 2.4, repeat: Infinity, ease: 'easeInOut' }
+                    }
+                    className="block focus:outline-none"
+                    aria-label="Open wedding invitation seal"
+                  >
+                    <GoldWaxSeal initials={initials.toUpperCase()} className="w-20 h-20 sm:w-24 sm:h-24 group-hover:scale-110 transition-transform" />
+                  </motion.button>
+                </div>
+              </div>
+
+              <div className="text-center mt-7 space-y-2">
+                <motion.button
+                  type="button"
+                  onClick={handleOpenEnvelope}
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.96 }}
+                  className="px-8 py-3 rounded-full text-sm font-semibold text-[#3A2618] shadow-[0_10px_24px_rgba(122,92,40,0.3)] border border-[#F6DF9A]"
+                  style={{ background: 'linear-gradient(135deg, #F6DF9A 0%, #D4AF37 55%, #B8860B 100%)' }}
+                >
+                  {isOpening
+                    ? lang === 'ta'
+                      ? 'திரைப்படம் தொடங்குகிறது…'
+                      : 'Starting Cinema Film…'
+                    : lang === 'ta'
+                    ? '✨ முத்திரையைத் தொட்டுத் திறக்கவும்'
+                    : '✨ Tap Gold Seal to Open'}
+                </motion.button>
+                <p className="text-xs text-[#4A2E1B]/65 font-serif">
+                  {formatDate(invitation.marriage_date)} · {invitation.place}
+                </p>
+                <p className="text-[11px] font-mono text-[#8A6728]/80">
+                  {filmPreloaded
+                    ? lang === 'ta'
+                      ? '● முழுத்திரை திரைப்படம் தயாராக உள்ளது'
+                      : '● Full-Screen Cinema Film Preloaded'
+                    : lang === 'ta'
+                    ? '○ காட்சிகள் தயாராகிறது…'
+                    : '○ Preparing Full-Screen Cinema…'}
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
       </div>
     );
   }
 
+  // STAGE 2: FULL 3D ROYAL THEME-SYNCED DIORAMA & 2.5D PARALLAX WORLD (ACTS 3 – 8)
+  const tokens3D = get3DThemeTokens(theme);
+
   return (
-    <div 
-      className="min-h-screen relative"
-      style={{
-        background: `linear-gradient(135deg, rgba(${theme.glow}, 0.1) 0%, rgba(${theme.glow}, 0.05) 50%, rgba(${theme.glow}, 0.1) 100%), linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)`
-      }}
+    <motion.div
+      initial={
+        isMobile
+          ? { opacity: 0, y: 12 }
+          : {
+              opacity: 0,
+              scale: 0.9,
+              rotateY: -16,
+              rotateX: 8,
+              clipPath: 'polygon(0 0, 16% 0, 4% 100%, 0 100%)',
+            }
+      }
+      animate={
+        isMobile
+          ? { opacity: 1, y: 0 }
+          : {
+              opacity: 1,
+              scale: 1,
+              rotateY: 0,
+              rotateX: 0,
+              clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)',
+            }
+      }
+      transition={{ duration: isMobile ? 0.5 : 1.05, ease: [0.16, 1, 0.3, 1] }}
+      className="min-h-screen relative overflow-x-hidden pb-4 sm:pb-6"
+      style={
+        isMobile
+          ? { background: tokens3D.backdropGradient }
+          : {
+              background: tokens3D.backdropGradient,
+              perspective: '1800px',
+              transformOrigin: 'left center',
+            }
+      }
     >
-      {/* Audio Player - Better positioned */}
+      {renderTransitionPortalOverlay()}
+      <style>{`:root { ${generateThemeCSS(theme)} }`}</style>
+      <ScrollGoldenProgressBar primary={theme.primary} secondary={theme.secondary} />
+      <Parallax25DBackdrop theme={theme} />
+      <ChampagneBokehCanvas />
+
+      {/* Audio Player */}
       {showAudioPlayer && parsedSong && (
         <div className="fixed bottom-4 right-4 z-[100] max-w-xs">
-          <AudioPlayer 
-            song={parsedSong} 
+          <AudioPlayer
+            song={parsedSong}
             wisherName={`${invitation.male_name} & ${invitation.female_name}`}
             theme={theme}
             isMarriage={true}
@@ -365,532 +819,501 @@ const MarriageInvitationDisplay: React.FC = () => {
           />
         </div>
       )}
-      
-      <style>{`
-        :root { ${generateThemeCSS(theme)} }
-        @import url('https://fonts.googleapis.com/css2?family=Tangerine:wght@400;700&display=swap');
-      `}</style>
-      <motion.div 
-        className="relative z-10 min-h-screen"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 2 }}
-      >
-        {/* Hero Section */}
-        <motion.section 
-          className="min-h-screen p-2 sm:p-4 md:p-6 pt-20 sm:pt-24 md:pt-32 relative"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.5 }}
+
+      {/* 3D Depth Lightbox */}
+      <Lightbox3DModal
+        items={lightboxItems}
+        activeIndex={lightboxIndex}
+        theme={theme}
+        onClose={() => setLightboxIndex(null)}
+        onChangeIndex={setLightboxIndex}
+      />
+
+      {/* Outer Frosted Studio Container (solid ivory opacity on mobile for zero scroll-blur jank) */}
+      <div className="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-8">
+        <div
+          className="rounded-[2rem] border overflow-hidden md:backdrop-blur-xl"
+          style={{
+            background: isMobile
+              ? 'linear-gradient(180deg, rgba(250, 246, 238, 0.97) 0%, rgba(235, 224, 206, 0.95) 100%)'
+              : 'linear-gradient(180deg, rgba(250, 246, 238, 0.86) 0%, rgba(235, 224, 206, 0.74) 100%)',
+            borderColor: tokens3D.borderAccent,
+            boxShadow: isMobile
+              ? '0 16px 36px rgba(58,38,24,0.18)'
+              : `0 32px 90px rgba(58,38,24,0.26), 0 0 64px ${tokens3D.cardAuraGlow}`,
+          }}
         >
-          {/* Floating Decorative Elements */}
-          {[...Array(20)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="absolute w-1 h-1 rounded-full"
-              style={{
-                backgroundColor: `rgba(${theme.glow}, 0.3)`,
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`
-              }}
-              animate={{
-                y: [0, -30, 0],
-                opacity: [0.3, 0.8, 0.3],
-                scale: [1, 1.5, 1]
-              }}
-              transition={{
-                duration: 4 + Math.random() * 3,
-                repeat: Infinity,
-                delay: Math.random() * 3
-              }}
-            />
-          ))}
-          
-          <div className="w-full relative">
-            {/* Premium Content */}
-            <div className="w-full">
-                {/* Wedding Invitation Header */}
-                <motion.div 
-                  className="text-center mb-4 sm:mb-6 md:mb-8 pt-2 sm:pt-4"
-                  initial={{ y: 50, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.5, duration: 1.2, ease: "easeOut" }}
-                >
-                  <motion.div
-                    className="mb-8 sm:mb-12"
-                    whileHover={{ scale: 1.02 }}
-                    transition={{ duration: 0.3 }}
-                  >
-                    <h1 
-                      className="text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-extralight mb-6 sm:mb-8 tracking-wide"
-                      style={{
-                        fontFamily: '"Tangerine", cursive',
-                        background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary}, ${theme.accent})`,
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text',
-                        fontWeight: 700
-                      }}
-                    >
-                      Wedding Invitation
-                    </h1>
-                    
-                    {/* Simple Divider */}
-                    <div className="flex items-center justify-center gap-3 sm:gap-6 mb-6 sm:mb-8">
-                      <div 
-                        className="w-12 sm:w-20 md:w-32 h-px"
-                        style={{
-                          background: `linear-gradient(to right, transparent, ${theme.primary}, transparent)`
-                        }}
-                      />
-                      <div 
-                        className="w-3 h-3 sm:w-4 sm:h-4 rounded-full"
-                        style={{ backgroundColor: theme.primary }}
-                      />
-                      <div 
-                        className="w-16 sm:w-24 md:w-40 h-px"
-                        style={{
-                          background: `linear-gradient(to right, ${theme.primary}, ${theme.secondary}, ${theme.accent})`
-                        }}
-                      />
-                      <div 
-                        className="w-3 h-3 sm:w-4 sm:h-4 rounded-full"
-                        style={{ backgroundColor: theme.accent }}
-                      />
-                      <div 
-                        className="w-12 sm:w-20 md:w-32 h-px"
-                        style={{
-                          background: `linear-gradient(to right, transparent, ${theme.accent}, transparent)`
-                        }}
-                      />
-                    </div>
-                    
-                    {/* Subtitle */}
-                    <p 
-                      className="text-base sm:text-xl md:text-2xl lg:text-3xl font-light italic tracking-wide leading-relaxed px-4"
-                      style={{ color: theme.text }}
-                    >
-                       Together with our families,<br/> we joyfully invite you to celebrate our sacred union 💕
-                    </p>
-                  </motion.div>
-                </motion.div>
-
-                {/* Simple Elegant Couple Photos */}
-                <motion.div 
-                  className="mb-20 relative"
-                  initial={{ y: 50, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: 0.8, duration: 1 }}
-                >
-                  <div className="max-w-4xl mx-auto text-center">
-
-                    
-                    {/* Photos Left and Right Layout */}
-<motion.div 
-  className="flex items-center justify-center sm:gap-1 md:gap-2 max-w-5xl mx-auto mb-8 px-4"
-  initial={{ scale: 0.9, opacity: 0 }}
-  animate={{ scale: 1, opacity: 1 }}
-  transition={{ delay: 1.2, duration: 0.8 }}
->
-  {/* Groom Photo - Left */}
-  {invitation.male_image && (
-    <motion.div
-      className="relative group flex-shrink-0  z-10" // Added negative margin for overlap and z-index for layering
-      initial={{ x: -100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ delay: 1.4, duration: 0.8 }}
-      whileHover={{ scale: 1.05 }}
-    >
-      <div 
-        className="w-40 h-40 sm:w-56 sm:h-56 rounded-full overflow-hidden shadow-2xl border-b-2 border-white"
-        style={{
-          borderColor:theme.primary,
-          background: `linear-gradient(135deg, ${theme.primary}20, ${theme.secondary}20)`
-        }}
-      >
-        <img
-          src={invitation.male_image}
-          alt={invitation.male_name}
-          className="w-full h-full object-cover select-none pointer-events-none"
-          onContextMenu={(e) => e.preventDefault()}
-          onDragStart={(e) => e.preventDefault()}
-        />
-      </div>
-    </motion.div>
-  )}
-  
-  {/* Bride Photo - Right */}
-  {invitation.female_image && (
-    <motion.div
-      className="relative group flex-shrink-0 " // Added negative margin for overlap
-      initial={{ x: 100, opacity: 0 }}
-      animate={{ x: 0, opacity: 1 }}
-      transition={{ delay: 1.4, duration: 0.8 }}
-      whileHover={{ scale: 1.05 }}
-    >
-      <div 
-        className="w-40 h-40 sm:w-56 sm:h-56 rounded-full overflow-hidden shadow-2xl border-b-2 border-white"
-        style={{
-          borderColor:theme.primary,
-          background: `linear-gradient(135deg, ${theme.secondary}20, ${theme.accent}20)`
-        }}
-      >
-        <img
-          src={invitation.female_image}
-          alt={invitation.female_name}
-          className="w-full h-full object-cover"
-          onContextMenu={(e) => e.preventDefault()}
-          onDragStart={(e) => e.preventDefault()}
-          style={{ userSelect: 'none', pointerEvents: 'none' }}
-        />
-      </div>
-    </motion.div>
-  )}
-</motion.div>
-
-                    
-                    {/* Names Below Photos */}
-                    <motion.div 
-                      className="text-center mb-12"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 1.6 }}
-                    >
-                      {/* <h2 
-                        className="text-3xl sm:text-5xl font-thin mb-2"
-                        style={{
-                          fontFamily: '"Tangerine", cursive',
-                          fontWeight: 700
-                        }}
-                      > */}
-                        <h3 
-                          className="text-3xl sm:text-3xl md:text-5xl font-thin tracking-[0.2em]"
-                          style={{
-                            background: `linear-gradient(135deg, ${theme.secondary}, ${theme.text}, ${theme.primary})`,
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text'
-                          }}
-                        >
-                          {invitation.male_name}
-                        </h3>
-                        {' '}
-                        💕{' '}
-                        <h3 
-                          className="text-3xl sm:text-3xl md:text-5xl font-thin tracking-[0.2em]"
-                          style={{
-                            background: `linear-gradient(135deg, ${theme.secondary}, ${theme.text}, ${theme.primary})`,
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text'
-                          }}
-                        >
-                          {invitation.female_name}
-                        </h3>
-                      {/* </h2> */}
-                    </motion.div>
-                    
-                    {/* Wedding Details */}
-                    <motion.div 
-                      className="max-w-2xl mx-auto"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 1.8 }}
-                    >
-                      <div 
-                        className="p-6 rounded-2xl border border-white/20 backdrop-blur-sm"
-                        style={{
-                          background: `linear-gradient(145deg, ${theme.background}50, ${theme.backgroundSecondary}30)`
-                        }}
-                      >
-                        <h3 
-                          className="text-2xl font-light mb-4"
-                          style={{ color: theme.text }}
-                        >
-                          {formatDate(invitation.marriage_date)}
-                        </h3>
-                        
-                        <p 
-                          className="text-lg font-light mb-4"
-                          style={{ color: theme.textSecondary }}
-                        >
-                          {invitation.place}
-                        </p>
-                        
-                        {invitation.additional_info && (
-                          <p 
-                            className="text-base font-light italic leading-relaxed border-t pt-4 mt-4"
-                            style={{ 
-                              color: theme.text,
-                              borderColor: `${theme.primary}30`
-                            }}
-                          >
-                            "{invitation.additional_info}"
-                          </p>
-                        )}
-                      </div>
-                    </motion.div>
-                  </div>
-                </motion.div>
-
-
-
-                {/* Love Journey with Wedding Info - True Zig Zag Layout */}
-                {invitation.love_images && invitation.love_images.length > 0 && (
-                  <motion.div 
-                    className="mb-32 sm:mb-40 relative overflow-hidden"
-                    initial={{ y: 100, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: 1.2, duration: 1.5, ease: "easeOut" }}
-                  >
-                    <div className="max-w-7xl mx-auto ">
-                      {/* Title */}
-                      {/* <motion.div className="text-center mb-20">
-                        <h3 
-                          className="text-2xl sm:text-3xl md:text-4xl font-thin mb-8 tracking-wide"
-                          style={{
-                            background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary}, ${theme.accent})`,
-                            WebkitBackgroundClip: 'text',
-                            WebkitTextFillColor: 'transparent',
-                            backgroundClip: 'text'
-                          }}
-                        >
-                          Our Journey Together
-                        </h3>
-                      </motion.div> */}
-
-                      {/* Dynamic Zig Zag Items */}
-                      <div>
-                        {invitation.love_images?.map((image, index) => {
-                          const items = [
-                            { title: 'Save the Date', icon: '📅', content: formatDate(invitation.marriage_date), desc: 'The day our hearts become one forever', color: theme.primary, gradient: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})` },
-                            { title: 'Sacred Venue', icon: '🏛️', content: invitation.place, desc: 'Where our souls unite in eternal love', color: theme.secondary, gradient: `linear-gradient(135deg, ${theme.secondary}, ${theme.accent})` },
-                            { title: 'From Our Hearts', icon: '💌', content: 'Two hearts, one soul, endless love', desc: 'A bond that grows stronger with each passing day', color: theme.accent, gradient: `linear-gradient(135deg, ${theme.accent}, ${theme.primary})` },
-                            { title: 'Our Promise', icon: '💍', content: 'Forever and Always', desc: 'A bond that will never break', color: theme.primary, gradient: `linear-gradient(135deg, ${theme.primary}, ${theme.accent})` }
-                          ];
-                          const item = items[index] || items[index % items.length];
-                          const isEven = index % 2 === 0;
-                          return (
-                            <motion.div 
-                              key={index}
-                              className={`flex ${isEven ? 'flex-row' : 'flex-row-reverse'} md:flex-row items-center mb-20`}
-                              initial={{ x: isEven ? -100 : 100, opacity: 0 }}
-                              animate={{ x: 0, opacity: 1 }}
-                              transition={{ delay: 1.5 + index * 0.3, duration: 1 }}
-                            >
-                              <div className="w-4/5">
-                                <motion.div className="relative group cursor-pointer" whileHover={{ scale: 1.05 }}>
-                                  <div className="absolute -inset-4 rounded-3xl blur-2xl opacity-50" style={{ background: `linear-gradient(135deg, rgba(${theme.glow}, 0.3), rgba(${theme.glow}, 0.1))` }} />
-                                  <div className="relative rounded-3xl overflow-hidden shadow-2xl">
-                                    <img src={image} alt={item.title} className="w-full h-full sm:h-96 object-cover select-none pointer-events-none" onContextMenu={(e) => e.preventDefault()} onDragStart={(e) => e.preventDefault()} />
-                                  </div>
-                                </motion.div>
-                              </div>
-                              <div className={`w-2/5 ${!isEven ? 'md:order-1' : ''}`}>
-                                <div className="p-4 md:p-8">
-                                  <div className="flex items-center mb-3 md:mb-6">
-                                    {/* <div className="w-8 h-8 md:w-16 md:h-16 rounded-full flex items-center justify-center mr-3 md:mr-6" style={{ background: item.gradient }}>
-                                      <span className="text-sm md:text-2xl">{item.icon}</span>
-                                    </div> */}
-                                    <div>
-                                      <h4 className="text-sm md:text-2xl lg:text-3xl font-light mb-1 md:mb-2" style={{ color: theme.text }}>{item.title}</h4>
-                                      <div className="w-8 md:w-20 h-0.5 md:h-1 rounded-full" style={{ background: item.gradient }} />
-                                    </div>
-                                  </div>
-                                  <p className="text-lg md:text-3xl lg:text-4xl font-thin mb-2 md:mb-4" style={{ color: item.color }}>{item.content}</p>
-                                  <p className="text-xs md:text-lg font-light italic" style={{ color: theme.textSecondary }}>{item.desc}</p>
-                                </div>
-                              </div>
-                            </motion.div>
-                          );
-                        })}
-                      </div>
-
-                    </div>
-
-                    {invitation.map_venue && (
-                      <div className="flex justify-center mt-8">
-                          <motion.a
-                            href={invitation.map_venue}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-3 px-6 py-3 rounded-full text-white font-medium transition-all duration-300 shadow-lg hover:shadow-xl mr-4"
-                            style={{
-                              background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
-                            }}
-                            whileHover={{ scale: 1.05, y: -2 }}
-                            whileTap={{ scale: 0.95 }}
-                          >
-                            <span className="text-lg">📍</span>
-                            <span>Locate Venue</span>
-                          </motion.a>
-                          </div>
-                        )} 
-                  </motion.div>
-                )}
-
-                {/* Premium Elegant Footer */}
-                <motion.div 
-                  className="relative  sm:pt-20 pb-12 sm:pb-16 overflow-hidden"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 2.4, duration: 1 }}
-                >
-                  {/* Modern Content Container */}
-                  <div className="relative max-w-4xl mx-auto">
-                    <motion.div
-                      className="relative backdrop-blur-xl rounded-3xl border border-white/10 p-8 sm:p-12"
-                      style={{
-                        background: `linear-gradient(145deg, rgba(${theme.glow}, 0.05), rgba(${theme.glow}, 0.02))`
-                      }}
-                      whileHover={{ 
-                        scale: 1.02,
-                        boxShadow: `0 25px 50px -12px rgba(${theme.glow}, 0.25)`
-                      }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      {/* Main Content Grid */}
-                      <div className="grid md:grid-cols-2 gap-8 sm:gap-12">
-                        {/* Left Column - Invitation Text */}
-                        <motion.div
-                          className="text-center md:text-left"
-                          initial={{ x: -50, opacity: 0 }}
-                          animate={{ x: 0, opacity: 1 }}
-                          transition={{ delay: 2.6, duration: 1 }}
-                        >
-                          <h3 
-                            className="text-2xl sm:text-3xl md:text-4xl font-thin mb-4 sm:mb-6 leading-relaxed"
-                            style={{
-                              fontFamily: '"Tangerine", cursive',
-                              fontWeight: 700,
-                              background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`,
-                              WebkitBackgroundClip: 'text',
-                              WebkitTextFillColor: 'transparent',
-                              backgroundClip: 'text'
-                            }}
-                          >
-                            Join Our Celebration
-                          </h3>
-                          
-                          <p 
-                            className="text-base sm:text-lg font-light mb-4 leading-relaxed"
-                            style={{ color: theme.text }}
-                          >
-                            We would be honored to have you witness our union and share in the joy of our special day.
-                          </p>
-                          
-                          <p 
-                            className="text-sm sm:text-base font-light italic"
-                            style={{ color: theme.textSecondary }}
-                          >
-                            Your presence is the greatest gift we could ask for.
-                          </p>
-                        </motion.div>
-                        
-                        {/* Right Column - Details */}
-                        <motion.div
-                          className="text-center md:text-right"
-                          initial={{ x: 50, opacity: 0 }}
-                          animate={{ x: 0, opacity: 1 }}
-                          transition={{ delay: 2.8, duration: 1 }}
-                        >
-                          <div
-                            className="inline-block px-6 sm:px-8 py-4 sm:py-6 rounded-2xl border border-white/20 backdrop-blur-sm mb-6"
-                            style={{
-                              background: `linear-gradient(135deg, rgba(${theme.glow}, 0.1), rgba(${theme.glow}, 0.05))`
-                            }}
-                          >
-                            <h4 
-                              className="text-lg sm:text-xl font-light mb-3 tracking-wide"
-                              style={{ color: theme.text }}
-                            >
-                              SAVE THE DATE
-                            </h4>
-                            
-                            <p 
-                              className="text-sm sm:text-base font-light"
-                              style={{ color: theme.textSecondary }}
-                            >
-                              Mark your calendar for our special day
-                            </p>
-                          </div>
-                          
-                          <div className="space-y-2">
-                            <p 
-                              className="text-sm font-light tracking-wider"
-                              style={{ color: theme.textSecondary }}
-                            >
-                              WITH LOVE & GRATITUDE
-                            </p>
-                          </div>
-                        </motion.div>
-                      </div>
-                      
-                      {/* Bottom Decorative Line */}
-                      <motion.div 
-                        className="flex justify-center mt-8 sm:mt-12"
-                        animate={{ opacity: [0.3, 0.7, 0.3] }}
-                        transition={{ duration: 5, repeat: Infinity }}
-                      >
-                        <div 
-                          className="w-32 sm:w-48 h-px"
-                          style={{
-                            background: `linear-gradient(to right, transparent, ${theme.primary}, transparent)`
-                          }}
-                        />
-                      </motion.div>
-                      
-                      {/* Create Another Invitation Button */}
-                      <motion.div 
-                        className="flex justify-center mt-8 sm:mt-12"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 3, duration: 1 }}
-                      >
-                        {/* Locate Venue Button
-                        {invitation.map_venue && (
-                          <motion.a
-                            href={invitation.map_venue}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-3 px-6 py-3 rounded-full text-white font-medium transition-all duration-300 shadow-lg hover:shadow-xl mr-4"
-                            style={{
-                              background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
-                            }}
-                            whileHover={{ scale: 1.05, y: -2 }}
-                            whileTap={{ scale: 0.95 }}
-                          >
-                            <span className="text-lg">📍</span>
-                            <span>Locate Venue</span>
-                          </motion.a>
-                        )} */}
-                        
-                        <motion.button
-                          onClick={() => window.open('/', '_blank')}
-                          className="px-6 py-3 rounded-full text-white font-medium text-sm transition-all duration-300 hover:scale-105 active:scale-95"
-                          style={{
-                            background: `linear-gradient(135deg, ${theme.primary}, ${theme.secondary})`
-                          }}
-                          whileHover={{ 
-                            boxShadow: `0 8px 25px rgba(${theme.glow}, 0.3)` 
-                          }}
-                        >
-                          Create Another Invitation
-                        </motion.button>
-                        
-                        {/* Adsterra Social Banner */}
-                        <div className="mt-6">
-                          <AdsterraSocialBanner />
-                        </div>
-                      </motion.div>
-                    </motion.div>
-                  </div>
-                </motion.div>
+          {/* TOP DEEP ESPRESSO NAVBAR (Act 3) */}
+          <header className="bg-[#3A2618] text-[#FAF6EE] px-4 sm:px-7 py-3 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#D4AF37]/50">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full border border-[#D4AF37] bg-[#4A2E1B] flex items-center justify-center font-royal text-xs font-bold text-[#F6DF9A]">
+                {initials.toUpperCase()}
+              </div>
+              <span className="font-royal text-sm font-semibold tracking-wide text-[#FAF6EE]">
+                {invitation.male_name} &amp; {invitation.female_name}
+              </span>
             </div>
-          </div>
-        </motion.section>
-      </motion.div>
-    </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <nav className="hidden md:flex items-center gap-4 mr-2 text-[#FAF6EE]/80">
+                <a href="#hero-diorama" className="hover:text-[#F6DF9A] transition-colors">
+                  {lang === 'ta' ? 'முகப்பு' : 'Home'}
+                </a>
+                <a href="#couple-arch" className="hover:text-[#F6DF9A] transition-colors">
+                  {lang === 'ta' ? 'தம்பதியர்' : 'Couple'}
+                </a>
+                <a href="#events-diorama" className="hover:text-[#F6DF9A] transition-colors">
+                  {lang === 'ta' ? 'நிகழ்ச்சிகள்' : 'Events'}
+                </a>
+                <a href="#polaroid-gallery" className="hover:text-[#F6DF9A] transition-colors">
+                  {lang === 'ta' ? 'புகைப்படங்கள்' : 'Gallery'}
+                </a>
+              </nav>
+
+              <button
+                type="button"
+                onClick={() => setAutoTour(t => !t)}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF6EE] font-medium flex items-center gap-1.5 transition-colors"
+                title="Toggle smooth scroll tour"
+              >
+                {autoTour ? <Pause className="w-3 h-3 text-[#F6DF9A]" /> : <Play className="w-3 h-3 text-[#F6DF9A]" />}
+                <span>{autoTour ? (lang === 'ta' ? 'நிறுத்து' : 'Pause Tour') : lang === 'ta' ? 'சுற்றுலா' : 'Auto Tour'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                  }
+                  setViewMode('cinema');
+                }}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[#F6DF9A] font-medium flex items-center gap-1.5 transition-colors"
+              >
+                <Film className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{lang === 'ta' ? 'சினிமா வீடியோ' : 'Cinema Film'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLang(l => (l === 'ta' ? 'en' : 'ta'))}
+                className="px-3 py-1.5 rounded-full font-semibold text-[#3A2618]"
+                style={{ background: 'linear-gradient(135deg, #F6DF9A 0%, #D4AF37 100%)' }}
+              >
+                {lang === 'ta' ? 'EN' : 'தமிழ்'}
+              </button>
+            </div>
+          </header>
+
+          {/* 2.5D Marigold Toran & Brass Bells Canopy */}
+          <ToranGarland25D theme={theme} />
+
+          {/* ACT 3: FLOATING SCULPTED OCTAGONAL HERO WELCOME DIORAMA */}
+          <CinematicTransformSection
+            id="hero-diorama"
+            preset="unfold-pop"
+            className="relative px-4 sm:px-10 pt-6 pb-14 text-center overflow-visible"
+          >
+            <SculptedOctagonalSlab3D variant="ivory" floralPreset="hero-banner" maxTilt={6} className="max-w-3xl mx-auto">
+              <div className="relative z-10 space-y-3">
+                <GoldCrownDivider className="w-44 h-9 mx-auto" />
+
+                <h1 className="font-serif text-3xl sm:text-5xl font-bold text-[#3A2618] tracking-tight">
+                  {lang === 'ta' ? 'திருமணப் பத்திரிக்கை' : 'Wedding Invitation'}
+                </h1>
+
+                <p className="font-serif text-base sm:text-xl text-[#7A5C28] font-medium">
+                  {lang === 'ta' ? 'அன்புடன் அழைக்கிறோம்' : 'We Cordially Invite You'}
+                </p>
+
+                <div className="pt-1 pb-4">
+                  <h2 className="font-royal text-3xl sm:text-5xl md:text-6xl font-bold text-[#3A2618] tracking-wide">
+                    {invitation.male_name} <span className="text-[#B8860B]">&amp;</span> {invitation.female_name}
+                  </h2>
+                </div>
+
+                {/* Elevated Pop-Up Octagonal-Style Couple Medallion Plaque */}
+                <div className="pt-2" style={{ perspective: '900px' }}>
+                  <Tilt3DCard
+                    maxTilt={11}
+                    glareColor="rgba(246, 223, 154, 0.45)"
+                    className="max-w-md mx-auto p-5 sm:p-6 border border-[#D4AF37]/75 bg-gradient-to-b from-[#FFFDF9] to-[#EFE5D4] shadow-[0_22px_45px_rgba(58,38,24,0.25)]"
+                    style={{
+                      clipPath:
+                        'polygon(16px 0%, calc(100% - 16px) 0%, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0% calc(100% - 16px), 0% 16px)',
+                    }}
+                  >
+                    <div style={{ transformStyle: 'preserve-3d' }} className="space-y-2">
+                      <div
+                        className="w-8 h-8 mx-auto rounded-full flex items-center justify-center shadow-md mb-1 border border-[#FFF4CA]"
+                        style={{
+                          transform: 'translateZ(26px)',
+                          background: 'linear-gradient(135deg, #FCEBA7, #D4AF37, #9B7421)',
+                        }}
+                      >
+                        <span className="text-[#4A2E1B] text-xs">♥</span>
+                      </div>
+                      <div className="font-royal text-lg sm:text-xl font-bold text-[#3A2618]" style={{ transform: 'translateZ(20px)' }}>
+                        {invitation.male_name} &amp; {invitation.female_name}
+                      </div>
+                      <p className="text-xs sm:text-sm font-serif text-[#4A2E1B]/85" style={{ transform: 'translateZ(14px)' }}>
+                        {lang === 'ta'
+                          ? 'இரு மனங்கள் இணையும் இனிய நன்னாளில் உங்கள் நல்வரவை நாடுகிறோம்'
+                          : 'Together with our families, celebrate our sacred union of love'}
+                      </p>
+                      <div className="text-xs font-mono text-[#7A5C28] pt-1 font-semibold">
+                        {formatDate(invitation.marriage_date)} · {invitation.place}
+                      </div>
+                    </div>
+                  </Tilt3DCard>
+                </div>
+              </div>
+            </SculptedOctagonalSlab3D>
+          </CinematicTransformSection>
+
+          {/* ACT 4: HERO & HEROINE CINEMA 3D ARCH THEATRE + DATE & VENUE PLAQUE */}
+          <CinematicTransformSection
+            id="couple-arch"
+            preset="gate-open"
+            className="relative px-4 sm:px-10 pt-6 pb-8 sm:pt-8 sm:pb-10"
+          >
+            <div className="max-w-4xl mx-auto">
+              <HeroHeroineTransformStage
+                maleName={invitation.male_name}
+                femaleName={invitation.female_name}
+                maleImage={invitation.male_image}
+                femaleImage={invitation.female_image}
+                lang={lang}
+                theme={theme}
+                onInspectImage={inspectByUrl}
+              />
+
+              {/* Overlapping Ornate Ivory-and-Gold Cartouche Date/Venue Plaque */}
+              <div className="relative z-30 -mt-7 sm:-mt-9 max-w-md mx-auto px-2">
+                <div className="relative px-7 sm:px-10 py-5 sm:py-6 text-center drop-shadow-[0_18px_36px_rgba(58,38,24,0.28)]">
+                  <svg
+                    viewBox="0 0 420 120"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 w-full h-full"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="plaqueIvoryBg" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stopColor="#FFFDF8" />
+                        <stop offset="100%" stopColor="#EFE4D0" />
+                      </linearGradient>
+                      <linearGradient id="plaqueGoldTrim" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="#FFF4CA" />
+                        <stop offset="45%" stopColor="#D4AF37" />
+                        <stop offset="100%" stopColor="#8A6728" />
+                      </linearGradient>
+                    </defs>
+                    <path
+                      d="M 28 12 L 194 12 L 210 3 L 226 12 L 392 12 C 392 26, 404 34, 412 34 L 412 86 C 404 86, 392 94, 392 108 L 226 108 L 210 117 L 194 108 L 28 108 C 28 94, 16 86, 8 86 L 8 34 C 16 34, 28 26, 28 12 Z"
+                      fill="url(#plaqueIvoryBg)"
+                      stroke="url(#plaqueGoldTrim)"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M 33 18 L 196 18 L 210 10 L 224 18 L 387 18 C 388 30, 397 38, 405 39 L 405 81 C 397 82, 388 90, 387 102 L 224 102 L 210 110 L 196 102 L 33 102 C 32 90, 23 82, 15 81 L 15 39 C 23 38, 32 30, 33 18 Z"
+                      fill="none"
+                      stroke="rgba(212, 175, 55, 0.45)"
+                      strokeWidth="1"
+                    />
+                  </svg>
+
+                  <div className="relative z-10">
+                    <p className="font-serif text-base sm:text-xl font-bold text-[#3A2618]">
+                      {lang === 'ta' ? 'நாள்: ' : 'Date: '}
+                      {formatDate(invitation.marriage_date)}
+                    </p>
+                    <p className="font-serif text-sm sm:text-lg font-semibold text-[#4A2E1B] mt-0.5">
+                      {lang === 'ta' ? 'இடம்: ' : 'Venue: '}
+                      {invitation.place}
+                    </p>
+                    {invitation.additional_info && (
+                      <p className="text-xs sm:text-sm italic text-[#7A5C28] mt-2 pt-1.5 border-t border-[#D4AF37]/30">
+                        “{invitation.additional_info}”
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CinematicTransformSection>
+
+          {/* ACT 5: EVENT SCHEDULE (நிகழ்ச்சி நிரல்) WITH 3D DIORAMAS ON PEDESTALS */}
+          <CinematicTransformSection
+            id="events-diorama"
+            preset="pedestal-flip"
+            className="relative px-4 sm:px-10 py-12 sm:py-16"
+          >
+            {/* Side Gold Laurel Sprays */}
+            <div className="hidden lg:block absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-85">
+              <GoldLaurelBranch className="w-24 h-48" />
+            </div>
+            <div className="hidden lg:block absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-85">
+              <GoldLaurelBranch className="w-24 h-48" mirror />
+            </div>
+
+            <div className="max-w-5xl mx-auto">
+              <div className="text-center mb-10">
+                <h2 className="font-serif text-3xl sm:text-4xl font-bold text-[#3A2618]">
+                  {lang === 'ta' ? 'நிகழ்ச்சி நிரல்' : 'Wedding Celebrations'}
+                </h2>
+                <GoldCrownDivider className="w-40 h-8 mx-auto mt-1" />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {[
+                  {
+                    title: lang === 'ta' ? 'வரவேற்பு' : 'Reception',
+                    sub: lang === 'ta' ? 'மாலை வரவேற்பு & இசை' : 'Evening Welcome & Music',
+                    diorama: <EventDioramaMandap />,
+                  },
+                  {
+                    title: lang === 'ta' ? 'திருமணம்' : 'Muhurtham',
+                    sub: lang === 'ta' ? 'மங்கல நாண் பூட்டும் சுபவேளை' : 'Sacred Vows & Rituals',
+                    diorama: <EventDioramaHomam />,
+                  },
+                  {
+                    title: lang === 'ta' ? 'விருந்து' : 'Royal Feast',
+                    sub: lang === 'ta' ? 'அறுசுவை கல்யாண விருந்து' : 'Traditional Wedding Feast',
+                    diorama: <EventDioramaFeast />,
+                  },
+                ].map((ev, idx) => (
+                  <motion.div
+                    key={ev.title}
+                    initial={isMobile ? { opacity: 0, y: 18 } : { opacity: 0, rotateX: -32, y: 38, scale: 0.94 }}
+                    whileInView={isMobile ? { opacity: 1, y: 0 } : { opacity: 1, rotateX: 0, y: 0, scale: 1 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{
+                      duration: isMobile ? 0.45 : 0.72,
+                      delay: isMobile ? idx * 0.08 : idx * 0.18,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
+                    style={isMobile ? undefined : { transformPerspective: 1000 }}
+                  >
+                    <SculptedOctagonalSlab3D
+                      variant="ivory"
+                      compact
+                      showFoliage={true}
+                      floralPreset={`celebration-${idx}` as 'celebration-0' | 'celebration-1' | 'celebration-2'}
+                      maxTilt={9}
+                      className="text-center h-full"
+                    >
+                      <div className="space-y-2">
+                        <h3 className="font-serif text-2xl font-bold text-[#3A2618]">{ev.title}</h3>
+                        <p className="text-xs font-serif text-[#7A5C28]">{ev.sub}</p>
+                        <div className="pt-2">{ev.diorama}</div>
+                      </div>
+                    </SculptedOctagonalSlab3D>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </CinematicTransformSection>
+
+          {/* ACT 6: 3D SPATIAL CINEMA COVER-FLOW & EXHIBITION STORY GALLERY */}
+          {polaroidPhotos.length > 0 && (
+            <CinematicTransformSection
+              id="polaroid-gallery"
+              preset="curtain-prism"
+              className="relative px-4 sm:px-10 py-10 sm:py-14"
+            >
+              <CinemaStory3DShowcase
+                photos={polaroidPhotos}
+                maleName={invitation.male_name}
+                femaleName={invitation.female_name}
+                lang={lang}
+                theme={theme}
+                onInspectImage={inspectByUrl}
+              />
+            </CinematicTransformSection>
+          )}
+
+          {/* ACT 7: 3D ISOMETRIC MAP + GLASSMORPHIC RSVP + 3D FLIP-CLOCK */}
+          <CinematicTransformSection
+            id="rsvp-section"
+            preset="hinge-split"
+            className="relative px-4 sm:px-10 py-12 sm:py-16"
+          >
+            <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+              {/* Left: 3D Isometric Cutaway Map Tile */}
+              <div className="lg:col-span-6 space-y-4">
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#3A2618] text-center">
+                  {lang === 'ta' ? 'இடம் மற்றும் வரைபடம்' : 'Venue & Map'}
+                </h2>
+                <IsometricMapTile
+                  place={invitation.place}
+                  mapVenue={invitation.map_venue}
+                  buttonLabel={lang === 'ta' ? 'வரைபடம் பார்க்க' : 'Open Map'}
+                  onJumpToRsvp={() => {
+                    document.getElementById('rsvp-card')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                />
+              </div>
+
+              {/* Right: Frosted Glass RSVP Card + Floating Glass Spheres + Flip-Clock */}
+              <div id="rsvp-card" className="lg:col-span-6 space-y-5 relative">
+                {/* Decorative Floating 3D Glass Spheres */}
+                <div
+                  className="hidden sm:block absolute -top-5 -right-3 w-11 h-11 rounded-full pointer-events-none z-20"
+                  style={{
+                    background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(255,255,255,0.15) 60%, rgba(212,175,55,0.2))',
+                    border: '1px solid rgba(255,255,255,0.7)',
+                    boxShadow: '0 8px 18px rgba(58,38,24,0.15)',
+                  }}
+                />
+                <div
+                  className="hidden sm:block absolute top-28 -left-5 w-8 h-8 rounded-full pointer-events-none z-20"
+                  style={{
+                    background: 'radial-gradient(circle at 30% 30%, rgba(255,255,255,0.9), rgba(255,255,255,0.15))',
+                    border: '1px solid rgba(255,255,255,0.7)',
+                    boxShadow: '0 6px 14px rgba(58,38,24,0.14)',
+                  }}
+                />
+
+                {/* Glass RSVP Form */}
+                <motion.div
+                  initial={isMobile ? { opacity: 0, y: 18 } : { opacity: 0, x: 48, rotateY: 16 }}
+                  whileInView={isMobile ? { opacity: 1, y: 0 } : { opacity: 1, x: 0, rotateY: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: isMobile ? 0.45 : 0.8, delay: isMobile ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
+                  className="rounded-3xl p-6 sm:p-7 border md:backdrop-blur-xl shadow-[0_18px_45px_rgba(58,38,24,0.18)]"
+                  style={{
+                    background: isMobile
+                      ? 'linear-gradient(145deg, rgba(255, 252, 246, 0.96), rgba(235, 224, 205, 0.92))'
+                      : 'linear-gradient(145deg, rgba(255, 252, 246, 0.72), rgba(235, 224, 205, 0.5))',
+                    borderColor: tokens3D.borderAccent,
+                    transformPerspective: isMobile ? undefined : 1100,
+                  }}
+                >
+                  <h3 className="font-royal text-2xl font-bold text-[#3A2618] text-center mb-5 tracking-wider">
+                    RSVP
+                  </h3>
+
+                  {!rsvpSubmitted ? (
+                    <form onSubmit={handleRsvpSubmit} className="space-y-4">
+                      <div>
+                        <label className="block text-xs font-serif font-semibold text-[#4A2E1B] mb-1">
+                          {lang === 'ta' ? 'பெயர்' : 'Your Name'}
+                        </label>
+                        <input
+                          type="text"
+                          value={rsvpName}
+                          onChange={e => setRsvpName(e.target.value)}
+                          placeholder={lang === 'ta' ? 'உங்கள் பெயர்' : 'Enter your full name'}
+                          className="w-full px-4 py-2.5 rounded-full border border-[#D4AF37]/45 bg-[#FAF6EE]/90 text-[#3A2618] placeholder-[#7A5C28]/50 text-sm focus:outline-none focus:border-[#B8860B]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-serif font-semibold text-[#4A2E1B] mb-1">
+                          {lang === 'ta' ? 'விருந்தினர்கள் எண்ணிக்கை' : 'Number of Guests'}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={20}
+                          value={rsvpGuests}
+                          onChange={e => setRsvpGuests(e.target.value)}
+                          className="w-full px-4 py-2.5 rounded-full border border-[#D4AF37]/45 bg-[#FAF6EE]/90 text-[#3A2618] text-sm focus:outline-none focus:border-[#B8860B]"
+                        />
+                      </div>
+
+                      <motion.button
+                        type="submit"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        className="w-full py-3 rounded-full text-sm font-semibold text-[#3A2618] shadow-md border border-[#F6DF9A]"
+                        style={{
+                          background: 'linear-gradient(135deg, #F6DF9A 0%, #D4AF37 60%, #B8860B 100%)',
+                        }}
+                      >
+                        {lang === 'ta' ? 'சமர்ப்பிக்க' : 'Confirm Attendance'}
+                      </motion.button>
+                    </form>
+                  ) : (
+                    <div className="text-center py-4 space-y-2">
+                      <div className="text-3xl">🎉</div>
+                      <p className="font-serif font-bold text-lg text-[#3A2618]">
+                        {lang === 'ta' ? `நன்றி ${rsvpName}!` : `See you there, ${rsvpName}!`}
+                      </p>
+                      <p className="text-xs text-[#7A5C28]">
+                        {lang === 'ta'
+                          ? `${rsvpGuests} விருந்தினர்(கள்) உறுதி செய்யப்பட்டது`
+                          : `Confirmed for ${rsvpGuests} guest(s)`}
+                      </p>
+                    </div>
+                  )}
+                </motion.div>
+
+                {/* Mechanical 3D Flip-Clock Countdown */}
+                <motion.div
+                  initial={{ opacity: 0, y: 28, rotateX: 22 }}
+                  whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.78, delay: 0.26, ease: [0.22, 1, 0.36, 1] }}
+                  style={{ transformPerspective: 1000 }}
+                >
+                  <FlipClockCountdown targetDate={invitation.marriage_date} isTamil={lang === 'ta'} />
+                </motion.div>
+              </div>
+            </div>
+          </CinematicTransformSection>
+
+          {/* ACT 8: FLOATING SCULPTED OCTAGONAL BURGUNDY ROYAL CLOSING PLAQUE */}
+          <CinematicTransformSection
+            preset="imperial-seal"
+            className="relative px-4 sm:px-10 pt-8 pb-6 sm:pb-8 overflow-visible"
+          >
+            <div className="relative max-w-xl mx-auto text-center">
+              <SculptedOctagonalSlab3D variant="burgundy" floralPreset="closing-seal" maxTilt={8}>
+                <div className="relative z-10 space-y-4">
+                  <Sparkles className="w-6 h-6 text-[#F6DF9A] mx-auto" />
+                  <h2 className="font-serif text-2xl sm:text-4xl font-bold text-[#FCEBA7] leading-snug">
+                    {lang === 'ta'
+                      ? 'உங்கள் நல்வரவை எதிர்நோக்கும்...'
+                      : 'Looking Forward to Welcoming You...'}
+                  </h2>
+                  <p className="font-royal text-base sm:text-xl text-[#FAF6EE]/90 tracking-wide">
+                    {invitation.male_name} &amp; {invitation.female_name}
+                  </p>
+                </div>
+              </SculptedOctagonalSlab3D>
+
+              {/* Glowing Brushed-Gold Share Wishes CTA */}
+              <div className="relative z-30 -mt-4 flex flex-col items-center gap-4">
+                <motion.button
+                  type="button"
+                  onClick={handleShareWishes}
+                  whileHover={{ scale: 1.06, boxShadow: '0 0 36px rgba(246, 223, 154, 0.8)' }}
+                  whileTap={{ scale: 0.96 }}
+                  className="px-8 py-3.5 rounded-full text-sm sm:text-base font-bold text-[#3A2618] shadow-[0_14px_30px_rgba(58,38,24,0.38)] border-2 border-[#FFF4CA] flex items-center gap-2"
+                  style={{
+                    background: 'linear-gradient(135deg, #FFF4CA 0%, #F6DF9A 35%, #D4AF37 75%, #B8860B 100%)',
+                  }}
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>{lang === 'ta' ? 'வாழ்த்துகளைப் பகிர்க' : 'Share Wishes'}</span>
+                </motion.button>
+
+                <button
+                  type="button"
+                  onClick={() => window.open('/tools/marriage-invitation', '_blank')}
+                  className="text-xs font-serif text-[#4A2E1B]/75 hover:text-[#3A2618] underline underline-offset-4 transition-colors"
+                >
+                  {lang === 'ta' ? 'உங்கள் திருமண அழைப்பிதழை உருவாக்க' : 'Create your own 3D invitation'}
+                </button>
+              </div>
+            </div>
+
+            <AdsterraSocialBanner compact />
+          </CinematicTransformSection>
+        </div>
+      </div>
+    </motion.div>
   );
 };
 

@@ -58,16 +58,14 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
 }, ref) => {
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [charCount, setCharCount] = useState(value.length);
+  const charCount = value.length;
 
   const inputType = type === 'password' && showPassword ? 'text' : type;
   const hasError = !!error;
   const hasSuccess = !!success && !hasError;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newValue = e.target.value;
-    setCharCount(newValue.length);
-    onChange(newValue);
+    onChange(e.target.value);
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -81,7 +79,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
   };
 
   return (
-    <motion.div 
+    <motion.div
       className={`space-y-2 ${containerClassName}`}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -93,14 +91,14 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
           {required && <span className="text-red-400">*</span>}
         </label>
       )}
-      
+
       <div className="relative group">
         {icon && (
           <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-white/60 group-focus-within:text-white/80 transition-colors">
             {icon}
           </div>
         )}
-        
+
         <motion.input
           ref={ref}
           type={inputType}
@@ -115,9 +113,9 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
             w-full px-4 py-3 rounded-xl border-2 transition-all duration-300 bg-white/5 backdrop-blur-md text-white placeholder-white/50
             ${icon ? 'pl-11' : ''}
             ${showPasswordToggle || hasError || hasSuccess ? 'pr-11' : ''}
-            ${hasError 
-              ? 'border-red-400/50 focus:border-red-400 focus:ring-2 focus:ring-red-400/20' 
-              : hasSuccess 
+            ${hasError
+              ? 'border-red-400/50 focus:border-red-400 focus:ring-2 focus:ring-red-400/20'
+              : hasSuccess
                 ? 'border-green-400/50 focus:border-green-400 focus:ring-2 focus:ring-green-400/20'
                 : 'border-white/10 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20'
             }
@@ -126,7 +124,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
             ${className}
           `}
         />
-        
+
         {/* Password Toggle */}
         {showPasswordToggle && type === 'password' && (
           <button
@@ -137,21 +135,21 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
         )}
-        
+
         {/* Status Icons */}
         {hasError && (
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-red-400">
             <AlertCircle className="w-4 h-4" />
           </div>
         )}
-        
+
         {hasSuccess && (
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-green-400">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         )}
       </div>
-      
+
       {/* Character Count */}
       {maxLength && (
         <div className="flex justify-end">
@@ -160,7 +158,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
           </span>
         </div>
       )}
-      
+
       {/* Messages */}
       <AnimatePresence>
         {error && (
@@ -175,7 +173,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
             {error}
           </motion.p>
         )}
-        
+
         {success && !error && (
           <motion.p
             key="success"
@@ -188,7 +186,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
             {success}
           </motion.p>
         )}
-        
+
         {hint && !error && !success && (
           <motion.p
             key="hint"
@@ -225,15 +223,13 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
   containerClassName = ''
 }, ref) => {
   const [isFocused, setIsFocused] = useState(false);
-  const [charCount, setCharCount] = useState(value.length);
+  const charCount = value.length;
 
   const hasError = !!error;
   const hasSuccess = !!success && !hasError;
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newValue = e.target.value;
-    setCharCount(newValue.length);
-    onChange(newValue);
+    onChange(e.target.value);
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
@@ -247,7 +243,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
   };
 
   return (
-    <motion.div 
+    <motion.div
       className={`space-y-2 ${containerClassName}`}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
@@ -259,7 +255,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
           {required && <span className="text-red-400">*</span>}
         </label>
       )}
-      
+
       <div className="relative group">
         <motion.textarea
           ref={ref}
@@ -273,9 +269,9 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
           disabled={disabled}
           className={`
             w-full px-4 py-3 rounded-xl border-2 transition-all duration-300 bg-white/5 backdrop-blur-md text-white placeholder-white/50
-            ${hasError 
-              ? 'border-red-400/50 focus:border-red-400 focus:ring-2 focus:ring-red-400/20' 
-              : hasSuccess 
+            ${hasError
+              ? 'border-red-400/50 focus:border-red-400 focus:ring-2 focus:ring-red-400/20'
+              : hasSuccess
                 ? 'border-green-400/50 focus:border-green-400 focus:ring-2 focus:ring-green-400/20'
                 : 'border-white/10 focus:border-purple-400/50 focus:ring-2 focus:ring-purple-400/20'
             }
@@ -285,21 +281,21 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
             ${className}
           `}
         />
-        
+
         {/* Status Icons */}
         {hasError && (
           <div className="absolute right-3 top-3 text-red-400">
             <AlertCircle className="w-4 h-4" />
           </div>
         )}
-        
+
         {hasSuccess && (
           <div className="absolute right-3 top-3 text-green-400">
             <CheckCircle2 className="w-4 h-4" />
           </div>
         )}
       </div>
-      
+
       {/* Character Count */}
       {maxLength && (
         <div className="flex justify-end">
@@ -308,7 +304,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
           </span>
         </div>
       )}
-      
+
       {/* Messages */}
       <AnimatePresence>
         {error && (
@@ -323,7 +319,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
             {error}
           </motion.p>
         )}
-        
+
         {success && !error && (
           <motion.p
             key="success"
@@ -336,7 +332,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(({
             {success}
           </motion.p>
         )}
-        
+
         {hint && !error && !success && (
           <motion.p
             key="hint"
