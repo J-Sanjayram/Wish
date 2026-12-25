@@ -740,14 +740,13 @@ export const BirthdayGiftBox3D: React.FC<BirthdayGiftBox3DProps> = ({
                   background: 'linear-gradient(90deg, #9C7422 0%, #FCEBA7 48%, #B88928 100%)',
                 }}
               />
-              {/* Subtle travelling satin sheen (GPU transform only — zero layout thrash!) */}
+              {/* Subtle travelling satin sheen */}
               {!opening && (
                 <motion.div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-0 left-0 w-2/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/18 to-transparent"
-                  animate={{ x: ['-160%', '280%'] }}
+                  className="pointer-events-none absolute inset-y-0 -left-full w-2/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/18 to-transparent"
+                  animate={{ left: ['-100%', '220%'] }}
                   transition={{ duration: 3.8, repeat: Infinity, repeatDelay: 1.8, ease: 'easeInOut' }}
-                  style={{ willChange: 'transform' }}
                 />
               )}
             </div>
@@ -829,7 +828,7 @@ export const Birthday3DCakeArtifact: React.FC<Birthday3DCakeArtifactProps> = ({
     <Tilt3DCard
       maxTilt={10}
       glareColor="rgba(253, 230, 138, 0.24)"
-      className="max-w-xl mx-auto rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-10 border border-white/15 bg-[#120b22]/88 sm:bg-transparent sm:bg-gradient-to-b sm:from-white/[0.09] sm:to-white/[0.03] sm:backdrop-blur-md text-center overflow-hidden"
+      className="max-w-xl mx-auto rounded-[1.75rem] sm:rounded-[2rem] p-5 sm:p-10 border border-white/15 bg-gradient-to-b from-white/[0.09] to-white/[0.03] backdrop-blur-md text-center overflow-hidden"
     >
       <div className="space-y-1 mb-4 sm:mb-6">
         <span className="inline-block text-[10px] font-mono uppercase tracking-[0.28em] text-amber-200/90">

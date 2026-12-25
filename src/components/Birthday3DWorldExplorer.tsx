@@ -254,8 +254,6 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
   const stationRefs = useRef<Array<HTMLDivElement | null>>([]);
   const layerCacheRef = useRef<Array<Array<{ el: HTMLElement; lz: number }>>>([]);
   const lastFilterRef = useRef<string[]>([]);
-  const lastHiddenRef = useRef<boolean[]>([]);
-  const lastZIndexRef = useRef<number[]>([]);
   const travelerDotRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const starBurstDoneRef = useRef(false);
@@ -678,14 +676,10 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
         const y2 = ry * cosP - z1 * sinP;
         const z2 = ry * sinP + z1 * cosP;
 
-        // Cull cleanly behind lens or very far away (skip touching already-hidden nodes!)
+        // Cull cleanly behind lens or very far away
         if (z2 < 105 || z2 > SPACING * 2.75) {
-          if (!lastHiddenRef.current[i]) {
-            lastHiddenRef.current[i] = true;
-            el.style.visibility = 'hidden';
-            el.style.pointerEvents = 'none';
-            if (isMobile) el.style.willChange = 'auto';
-          }
+          el.style.visibility = 'hidden';
+          el.style.pointerEvents = 'none';
           continue;
         }
 
@@ -693,7 +687,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
         const screenX = x1 * perspScale;
         const screenY = y2 * perspScale;
 
-        // Smooth optical focus opacity (full quantized DoF blur on desktop; zero blur thrash on mobile!)
+        // Smooth optical focus opacity + REAL quantized Depth-of-Field blur!
         const distFromFocus = Math.abs(z2 - FOCAL);
         let opacity = 1;
         if (z2 > FOCAL) {
@@ -703,66 +697,44 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
           opacity = clamp((z2 - 140) / (FOCAL * 0.62), 0, 1);
         }
 
-        if (opacity <= 0.015) {
-          if (!lastHiddenRef.current[i]) {
-            lastHiddenRef.current[i] = true;
-            el.style.visibility = 'hidden';
-            el.style.pointerEvents = 'none';
-            if (isMobile) el.style.willChange = 'auto';
+        // Optical Depth of Field (razor-sharp inside sweet spot, lighter steps on mobile for 60fps)
+        let filterValue = 'none';
+        if (!reducedMotion && opacity > 0.02) {
+          const deadZone = isMobile ? 190 : 210;
+          const maxBlur = isMobile ? 3 : 8;
+          const blurRaw =
+            distFromFocus <= deadZone
+              ? 0
+              : clamp(((distFromFocus - deadZone) / 1050) * maxBlur, 0, maxBlur);
+          const blurStep = isMobile
+            ? Math.round(blurRaw)
+            : Math.round(blurRaw * 2) / 2;
+          const dimRaw =
+            z2 > FOCAL + 320
+              ? clamp(1 - ((z2 - (FOCAL + 320)) / 2400) * 0.36, 0.62, 1)
+              : 1;
+          const dimStep = Math.round(dimRaw * 20) / 20;
+
+          if (blurStep > 0 && dimStep < 1) {
+            filterValue = `blur(${blurStep}px) brightness(${dimStep})`;
+          } else if (blurStep > 0) {
+            filterValue = `blur(${blurStep}px)`;
+          } else if (dimStep < 1) {
+            filterValue = `brightness(${dimStep})`;
           }
-          continue;
         }
-
-        if (lastHiddenRef.current[i]) {
-          lastHiddenRef.current[i] = false;
-          el.style.visibility = 'visible';
-          if (isMobile) el.style.willChange = 'transform, opacity';
-        }
-
-        // Optical Depth of Field (razor-sharp sweet spot; skip mobile CSS blur to eliminate GPU stalls)
-        if (!isMobile) {
-          let filterValue = 'none';
-          if (!reducedMotion) {
-            const deadZone = 210;
-            const maxBlur = 8;
-            const blurRaw =
-              distFromFocus <= deadZone
-                ? 0
-                : clamp(((distFromFocus - deadZone) / 1050) * maxBlur, 0, maxBlur);
-            const blurStep = Math.round(blurRaw * 2) / 2;
-            const dimRaw =
-              z2 > FOCAL + 320
-                ? clamp(1 - ((z2 - (FOCAL + 320)) / 2400) * 0.36, 0.62, 1)
-                : 1;
-            const dimStep = Math.round(dimRaw * 20) / 20;
-
-            if (blurStep > 0 && dimStep < 1) {
-              filterValue = `blur(${blurStep}px) brightness(${dimStep})`;
-            } else if (blurStep > 0) {
-              filterValue = `blur(${blurStep}px)`;
-            } else if (dimStep < 1) {
-              filterValue = `brightness(${dimStep})`;
-            }
-          }
-          if (lastFilterRef.current[i] !== filterValue) {
-            lastFilterRef.current[i] = filterValue;
-            el.style.filter = filterValue;
-          }
+        if (lastFilterRef.current[i] !== filterValue) {
+          lastFilterRef.current[i] = filterValue;
+          el.style.filter = filterValue;
         }
 
         // Gentle inward angle toward the viewer (roll is applied rigidly to worldStageRef)
         const relRotY = (st.rotY - camYaw * 0.55) * clamp(1 - distFromFocus / 3200, 0.35, 1);
 
-        const nextZ = Math.round(5000 - z2);
-        if (lastZIndexRef.current[i] !== nextZ) {
-          lastZIndexRef.current[i] = nextZ;
-          el.style.zIndex = String(nextZ);
-        }
+        el.style.visibility = opacity > 0.015 ? 'visible' : 'hidden';
         el.style.opacity = opacity.toFixed(3);
-        el.style.transform =
-          isMobile && Math.abs(relRotY) < 1.2
-            ? `translate3d(-50%, -50%, 0) translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) scale(${perspScale.toFixed(3)})`
-            : `translate3d(-50%, -50%, 0) translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) scale(${perspScale.toFixed(3)}) perspective(1200px) rotateY(${relRotY.toFixed(2)}deg)`;
+        el.style.zIndex = String(Math.round(5000 - z2));
+        el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${screenX.toFixed(1)}px, ${screenY.toFixed(1)}px, 0) scale(${perspScale.toFixed(3)}) perspective(1200px) rotateY(${relRotY.toFixed(2)}deg)`;
         el.style.pointerEvents = z2 > FOCAL * 0.62 && z2 < FOCAL * 1.38 && opacity > 0.65 ? 'auto' : 'none';
 
         // True Blender 2.5D internal sub-layer Z-separation (using cached refs!)
@@ -936,8 +908,8 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
 
                 {displayPortrait && (
                   <div className="relative mb-4 sm:mb-6 flex items-center justify-center">
-                    {/* IMPRESSIVE CELESTIAL BACKDROP ANIMATION FOR TRANSPARENT PNG PORTRAITS (only runs near station!) */}
-                    {isPortraitTransparent && activeIdx <= 2 && (
+                    {/* IMPRESSIVE CELESTIAL BACKDROP ANIMATION FOR TRANSPARENT PNG PORTRAITS */}
+                    {isPortraitTransparent && (
                       <div
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-0 flex items-center justify-center"
@@ -1083,7 +1055,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                             className="max-h-[195px] sm:max-h-[325px] w-auto object-contain select-none"
                             style={{
                               filter: isMobile
-                                ? undefined
+                                ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.62))'
                                 : 'drop-shadow(0 28px 42px rgba(0,0,0,0.72)) drop-shadow(0 0 28px rgba(246,223,154,0.24))',
                             }}
                           />
@@ -1161,19 +1133,18 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                                 alt={recipientName}
                                 className="w-full h-full object-cover select-none"
                               />
-                              {/* Soft travelling specular glass glint (GPU transform only — zero layout thrash!) */}
-                              {!reducedMotion && activeIdx <= 2 && (
+                              {/* Soft travelling specular glass glint */}
+                              {!reducedMotion && (
                                 <motion.div
                                   aria-hidden="true"
-                                  className="pointer-events-none absolute inset-y-0 left-0 w-2/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
-                                  animate={{ x: ['-160%', '280%'] }}
+                                  className="pointer-events-none absolute inset-y-0 -left-full w-2/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+                                  animate={{ left: ['-100%', '220%'] }}
                                   transition={{
                                     duration: 3.6,
                                     repeat: Infinity,
                                     repeatDelay: 2.2,
                                     ease: 'easeInOut',
                                   }}
-                                  style={{ willChange: 'transform' }}
                                 />
                               )}
                               {/* Delicate inner gold vignette rim */}
@@ -1257,7 +1228,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                 <button
                   type="button"
                   onClick={() => setLightboxUrl(st.photoUrl!)}
-                  className="relative w-full rounded-[1.4rem] sm:rounded-[1.5rem] p-2 sm:p-2.5 border border-white/15 bg-[#0e0a1a]/88 sm:bg-black/35 sm:backdrop-blur-md shadow-[0_32px_80px_rgba(0,0,0,0.72)] group focus:outline-none overflow-hidden"
+                  className="relative w-full rounded-[1.4rem] sm:rounded-[1.5rem] p-2 sm:p-2.5 border border-white/15 bg-black/35 backdrop-blur-md shadow-[0_32px_80px_rgba(0,0,0,0.72)] group focus:outline-none overflow-hidden"
                 >
                   <div className="relative rounded-[1.05rem] sm:rounded-[1.15rem] overflow-hidden bg-black/50">
                     <AdaptiveImageCanvas
@@ -1339,11 +1310,10 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                   }}
                 />
                 <article
-                  className="relative w-full rounded-[1.5rem] sm:rounded-[1.85rem] px-6 py-7 sm:px-14 sm:py-12 border border-[#F6DF9A]/22 shadow-[0_36px_90px_rgba(0,0,0,0.62)] text-center sm:backdrop-blur-xl max-h-[62svh] overflow-y-auto"
+                  className="relative w-full rounded-[1.5rem] sm:rounded-[1.85rem] px-6 py-7 sm:px-14 sm:py-12 border border-[#F6DF9A]/22 shadow-[0_36px_90px_rgba(0,0,0,0.62)] text-center backdrop-blur-xl max-h-[62svh] overflow-y-auto"
                   style={{
-                    background: isMobile
-                      ? 'linear-gradient(160deg, rgba(16,12,28,0.94) 0%, rgba(10,7,18,0.96) 100%)'
-                      : 'linear-gradient(160deg, rgba(16,12,28,0.8) 0%, rgba(10,7,18,0.9) 100%)',
+                    background:
+                      'linear-gradient(160deg, rgba(16,12,28,0.8) 0%, rgba(10,7,18,0.9) 100%)',
                   }}
                 >
                   <span
