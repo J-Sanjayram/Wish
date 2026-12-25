@@ -216,12 +216,12 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
       let width = window.innerWidth;
       let height = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
+      let dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 2);
 
       const resize = () => {
         width = window.innerWidth;
         height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
+        dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1 : 2);
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         canvas.style.width = `${width}px`;
@@ -232,7 +232,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
       window.addEventListener('resize', resize, { passive: true });
 
       // World-space stars distributed through a giant 3D corridor box that wraps seamlessly
-      const STAR_COUNT = reducedMotion ? 24 : isMobile ? 55 : 145;
+      const STAR_COUNT = reducedMotion ? 20 : isMobile ? 34 : 145;
       const SPREAD_X = isMobile ? 1700 : 3200;
       const SPREAD_Y = isMobile ? 1400 : 1900;
       const STAR_DEPTH = 3400;
@@ -331,7 +331,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
         rafId = requestAnimationFrame(drawFrame);
 
-        if (isMobile && !hasActiveBursts && now - lastFrame < 24) return;
+        if (isMobile && !hasActiveBursts && now - lastFrame < 33) return;
         const dt = Math.min(2, lastFrame ? (now - lastFrame) / 16.67 : 1);
         lastFrame = now;
         const timeSec = now * 0.001;
@@ -360,10 +360,10 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
           // A. True 3D World-Anchored Floor Perspective Grid (glides beneath the camera!)
           const floorY = 390;
-          const gridStep = isMobile ? 340 : 280;
+          const gridStep = isMobile ? 440 : 280;
           const minZ = Math.floor((camZ - 3600) / gridStep) * gridStep;
           const maxZ = Math.ceil((camZ - 140) / gridStep) * gridStep;
-          const gridHalfX = isMobile ? 1600 : 2600;
+          const gridHalfX = isMobile ? 1500 : 2600;
           const baseX = Math.floor(camX / gridStep) * gridStep;
 
           ctx.lineWidth = 1;
@@ -387,12 +387,17 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
             if (!pNear || !pFar) continue;
             const distFromCenter = Math.abs(gx - camX) / gridHalfX;
             const laneAlpha = Math.max(0, 1 - distFromCenter) * 0.095;
-            const grad = ctx.createLinearGradient(pNear.sx, pNear.sy, pFar.sx, pFar.sy);
-            grad.addColorStop(0, `rgba(246, 223, 154, 0)`);
-            grad.addColorStop(0.3, `rgba(246, 223, 154, ${laneAlpha})`);
-            grad.addColorStop(0.75, `rgba(216, 180, 254, ${laneAlpha * 0.55})`);
-            grad.addColorStop(1, `rgba(56, 189, 248, 0)`);
-            ctx.strokeStyle = grad;
+            if (isMobile) {
+              // Zero per-frame gradient allocation on mobile (saves heavy GC stalls!)
+              ctx.strokeStyle = `rgba(232, 204, 216, ${laneAlpha * 0.78})`;
+            } else {
+              const grad = ctx.createLinearGradient(pNear.sx, pNear.sy, pFar.sx, pFar.sy);
+              grad.addColorStop(0, `rgba(246, 223, 154, 0)`);
+              grad.addColorStop(0.3, `rgba(246, 223, 154, ${laneAlpha})`);
+              grad.addColorStop(0.75, `rgba(216, 180, 254, ${laneAlpha * 0.55})`);
+              grad.addColorStop(1, `rgba(56, 189, 248, 0)`);
+              ctx.strokeStyle = grad;
+            }
             ctx.beginPath();
             ctx.moveTo(pNear.sx, pNear.sy);
             ctx.lineTo(pFar.sx, pFar.sy);
@@ -401,7 +406,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
           // B. Whisper-Refined Luminous Spline Flight Path Connecting Every Station
           if (waypoints.length > 1) {
-            const samplesPerSeg = isMobile ? 10 : 18;
+            const samplesPerSeg = isMobile ? 7 : 18;
             ctx.save();
             ctx.lineWidth = isMobile ? 1.2 : 1.5;
             ctx.lineCap = 'round';
@@ -444,7 +449,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
           }
 
           // C. Physical 3D Portal Rings with DoF Softening (soften & widen off-focus!)
-          const ringSteps = isMobile ? 28 : 44;
+          const ringSteps = isMobile ? 20 : 44;
           for (let r = 0; r < portals.length; r++) {
             const portal = portals[r];
             const dz = camZ - portal.z;
