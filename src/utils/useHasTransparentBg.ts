@@ -99,9 +99,8 @@ function probeAndTrimCutout(
     return { info: { isTransparent: false, trimmedSrc: null } };
   }
 
-  // Locate opaque silhouette bounding box on a viewport-capped working canvas (smaller on mobile)
-  const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 768;
-  const maxDim = isSmallScreen ? 560 : 960;
+  // Locate opaque silhouette bounding box on a working canvas (consistent across desktop & mobile)
+  const maxDim = 960;
   const workScale = Math.min(1, maxDim / Math.max(nw, nh));
   const ww = Math.max(1, Math.round(nw * workScale));
   const wh = Math.max(1, Math.round(nh * workScale));
@@ -168,12 +167,26 @@ function probeAndTrimCutout(
   cCtx.drawImage(workCanvas, sx, sy, cw, ch, 0, 0, cw, ch);
 
   const blobPromise = new Promise<string | null>(resolve => {
-    cropCanvas.toBlob(
-      blob => {
-        resolve(blob ? URL.createObjectURL(blob) : null);
-      },
-      'image/png'
-    );
+    let settled = false;
+    const finish = (val: string | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    // Guard against browsers where canvas.toBlob stalls so images never block loading
+    const timer = window.setTimeout(() => finish(null), 2500);
+    try {
+      cropCanvas.toBlob(
+        blob => {
+          window.clearTimeout(timer);
+          finish(blob ? URL.createObjectURL(blob) : null);
+        },
+        'image/png'
+      );
+    } catch {
+      window.clearTimeout(timer);
+      finish(null);
+    }
   });
 
   return {

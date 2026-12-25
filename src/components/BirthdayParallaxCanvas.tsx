@@ -130,7 +130,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
       burstConfetti: (count = 110, originXRatio, originYRatio) => {
         const w = window.innerWidth;
         const h = window.innerHeight;
-        const capped = isMobile ? Math.min(count, 65) : Math.min(count, 170);
+        const capped = Math.min(count, 170);
         const list = confettiRef.current;
 
         for (let i = 0; i < capped; i++) {
@@ -169,8 +169,8 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
           });
         }
 
-        if (list.length > (isMobile ? 220 : 520)) {
-          confettiRef.current = list.slice(list.length - (isMobile ? 220 : 520));
+        if (list.length > 520) {
+          confettiRef.current = list.slice(list.length - 520);
         }
         wakeRafRef.current?.();
       },
@@ -182,7 +182,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
           const cx = w * (0.18 + Math.random() * 0.64);
           const cy = h * (0.16 + Math.random() * 0.36);
           const colorPair = CONFETTI_PALETTE[Math.floor(Math.random() * CONFETTI_PALETTE.length)];
-          const sparkCount = isMobile ? 26 : 48;
+          const sparkCount = 48;
 
           for (let i = 0; i < sparkCount; i++) {
             const ang = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.15;
@@ -216,12 +216,12 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
       let width = window.innerWidth;
       let height = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       const resize = () => {
         width = window.innerWidth;
         height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(width * dpr);
         canvas.height = Math.floor(height * dpr);
         canvas.style.width = `${width}px`;
@@ -232,7 +232,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
       window.addEventListener('resize', resize, { passive: true });
 
       // World-space stars distributed through a giant 3D corridor box that wraps seamlessly
-      const STAR_COUNT = reducedMotion ? 24 : isMobile ? 55 : 145;
+      const STAR_COUNT = reducedMotion ? 24 : 145;
       const SPREAD_X = isMobile ? 1700 : 3200;
       const SPREAD_Y = isMobile ? 1400 : 1900;
       const STAR_DEPTH = 3400;
@@ -331,7 +331,6 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
         rafId = requestAnimationFrame(drawFrame);
 
-        if (isMobile && !hasActiveBursts && now - lastFrame < 24) return;
         const dt = Math.min(2, lastFrame ? (now - lastFrame) / 16.67 : 1);
         lastFrame = now;
         const timeSec = now * 0.001;
@@ -401,7 +400,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
 
           // B. Whisper-Refined Luminous Spline Flight Path Connecting Every Station
           if (waypoints.length > 1) {
-            const samplesPerSeg = isMobile ? 10 : 18;
+            const samplesPerSeg = 18;
             ctx.save();
             ctx.lineWidth = isMobile ? 1.2 : 1.5;
             ctx.lineCap = 'round';
@@ -444,7 +443,7 @@ const BirthdayParallaxCanvas = forwardRef<BirthdayParallaxCanvasHandle, Birthday
           }
 
           // C. Physical 3D Portal Rings with DoF Softening (soften & widen off-focus!)
-          const ringSteps = isMobile ? 28 : 44;
+          const ringSteps = 44;
           for (let r = 0; r < portals.length; r++) {
             const portal = portals[r];
             const dz = camZ - portal.z;

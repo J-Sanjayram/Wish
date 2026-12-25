@@ -628,11 +628,11 @@ const CelebrationScreen: React.FC<CelebrationScreenProps> = ({
         <section
           id="chapter-hero"
           className="relative min-h-[100svh] flex flex-col items-center justify-center px-5 py-20 text-center"
-          style={{ perspective: isMobile ? undefined : '1400px' }}
+          style={{ perspective: '1400px' }}
         >
           <motion.div
             style={
-              isMobile || prefersReduced
+              prefersReduced
                 ? undefined
                 : {
                   y: heroTitleY,
@@ -659,7 +659,7 @@ const CelebrationScreen: React.FC<CelebrationScreenProps> = ({
             {displayPortrait && (
               <motion.div
                 style={
-                  isMobile || prefersReduced
+                  prefersReduced
                     ? undefined
                     : { y: heroPortraitY, transform: 'translateZ(40px)', willChange: 'transform' }
                 }
@@ -692,9 +692,8 @@ const CelebrationScreen: React.FC<CelebrationScreenProps> = ({
                       alt={decodedTo}
                       className="relative max-h-[240px] sm:max-h-[320px] w-auto object-contain select-none"
                       style={{
-                        filter: isMobile
-                          ? 'drop-shadow(0 14px 20px rgba(0,0,0,0.55))'
-                          : 'drop-shadow(0 22px 34px rgba(0,0,0,0.65)) drop-shadow(0 0 22px rgba(253,230,138,0.24))',
+                        filter:
+                          'drop-shadow(0 22px 34px rgba(0,0,0,0.65)) drop-shadow(0 0 22px rgba(253,230,138,0.24))',
                       }}
                     />
                   </div>
@@ -729,7 +728,7 @@ const CelebrationScreen: React.FC<CelebrationScreenProps> = ({
                 transition={{ duration: 0.85, delay: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 className="font-display text-5xl sm:text-7xl md:text-8xl font-extrabold tracking-tight leading-[1.03] bg-gradient-to-r from-amber-100 via-white to-pink-200 bg-clip-text text-transparent break-words"
                 style={{
-                  textShadow: isMobile ? undefined : '0 18px 48px rgba(168,85,247,0.32)',
+                  textShadow: '0 18px 48px rgba(168,85,247,0.32)',
                 }}
               >
                 {decodedTo}!

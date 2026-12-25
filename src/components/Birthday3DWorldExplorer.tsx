@@ -443,11 +443,11 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
     if (st.type === 'finale' && !finaleBurstDoneRef.current) {
       finaleBurstDoneRef.current = true;
       onBurstConfetti(150);
-      onFireworks(isMobile ? 2 : 4);
+      onFireworks(4);
       const t = window.setTimeout(() => onBurstConfetti(95), 950);
       return () => clearTimeout(t);
     }
-  }, [activeIdx, stations, isMobile, onBurstConfetti, onFireworks]);
+  }, [activeIdx, stations, onBurstConfetti, onFireworks]);
 
   // Cache internal [data-z] sub-layers once per station layout (zero DOM queries per frame!)
   useEffect(() => {
@@ -697,18 +697,16 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
           opacity = clamp((z2 - 140) / (FOCAL * 0.62), 0, 1);
         }
 
-        // Optical Depth of Field (razor-sharp inside sweet spot, lighter steps on mobile for 60fps)
+        // Optical Depth of Field (consistent across desktop & mobile)
         let filterValue = 'none';
         if (!reducedMotion && opacity > 0.02) {
-          const deadZone = isMobile ? 190 : 210;
-          const maxBlur = isMobile ? 3 : 8;
+          const deadZone = 210;
+          const maxBlur = 8;
           const blurRaw =
             distFromFocus <= deadZone
               ? 0
               : clamp(((distFromFocus - deadZone) / 1050) * maxBlur, 0, maxBlur);
-          const blurStep = isMobile
-            ? Math.round(blurRaw)
-            : Math.round(blurRaw * 2) / 2;
+          const blurStep = Math.round(blurRaw * 2) / 2;
           const dimRaw =
             z2 > FOCAL + 320
               ? clamp(1 - ((z2 - (FOCAL + 320)) / 2400) * 0.36, 0.62, 1)
@@ -738,7 +736,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
         el.style.pointerEvents = z2 > FOCAL * 0.62 && z2 < FOCAL * 1.38 && opacity > 0.65 ? 'auto' : 'none';
 
         // True Blender 2.5D internal sub-layer Z-separation (using cached refs!)
-        if (!isMobile && !reducedMotion && opacity > 0.08) {
+        if (!reducedMotion && opacity > 0.08) {
           const layers = layerCacheRef.current[i];
           if (layers && layers.length > 0) {
             const normAngleX = clamp(x1 / Math.max(300, z2), -1, 1);
@@ -1054,9 +1052,8 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                             alt={recipientName}
                             className="max-h-[195px] sm:max-h-[325px] w-auto object-contain select-none"
                             style={{
-                              filter: isMobile
-                                ? 'drop-shadow(0 16px 24px rgba(0,0,0,0.62))'
-                                : 'drop-shadow(0 28px 42px rgba(0,0,0,0.72)) drop-shadow(0 0 28px rgba(246,223,154,0.24))',
+                              filter:
+                                'drop-shadow(0 28px 42px rgba(0,0,0,0.72)) drop-shadow(0 0 28px rgba(246,223,154,0.24))',
                             }}
                           />
                         </div>
@@ -1270,7 +1267,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
                       cakeGrantedRef.current = true;
                       setCakeGranted(true);
                       onBurstConfetti(150, 0.5, 0.44);
-                      onFireworks(isMobile ? 2 : 4);
+                      onFireworks(4);
                       onWishGrantedToast();
                       // Resume automatically after a brief celebratory beat once the candle is blown out!
                       const cakeIdx = stations.findIndex(s => s.type === 'cake');
@@ -1529,7 +1526,7 @@ export const Birthday3DWorldExplorer: React.FC<Birthday3DWorldExplorerProps> = (
           type="button"
           onClick={() => {
             onBurstConfetti(120);
-            onFireworks(isMobile ? 1 : 2);
+            onFireworks(2);
           }}
           aria-label="Confetti"
           className="p-2 rounded-full text-[#F6DF9A]/90 hover:text-[#FCEBA7] hover:bg-white/10 transition-colors"
